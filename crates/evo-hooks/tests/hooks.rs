@@ -86,3 +86,21 @@ fn every_icon_and_colour_we_name_is_one_the_shell_draws() {
         assert!(BAR_COLORS.contains(&l.color), "bar colour {:?}", l.color);
     }
 }
+
+/// The links the live site puts behind its "open in evevoid" buttons (`src/lib/native.ts` of eve, run by `tools/gen-modules.mjs`): the app
+/// must spell the same link for the same command, and read each of them back as that command. A site that wrote links the app would not
+/// open, or the app drifting from the spelling the site uses, fails here.
+#[test]
+fn the_links_of_the_live_site_open_what_they_say() {
+    let f: Value = serde_json::from_str(include_str!("fixtures/site-links.json")).expect("the fixture is JSON");
+    let links = f["links"].as_array().unwrap();
+    assert!(links.len() >= 40, "every module and the examples: {}", links.len());
+    let mut codes = 0;
+    for l in links {
+        let (command, link) = (l["command"].as_str().unwrap(), l["link"].as_str().unwrap());
+        assert_eq!(evo_hooks::link::app_url(command), link, "the site and the app spell {command:?} differently");
+        assert_eq!(evo_hooks::link::command_of(link).as_deref(), Some(command.trim()), "the app does not open {link}");
+        codes += usize::from(evo_core::MODULES.iter().any(|m| m.code == command));
+    }
+    assert_eq!(codes, evo_core::MODULES.len(), "a button for every module of the app");
+}

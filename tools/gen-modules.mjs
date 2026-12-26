@@ -61,3 +61,17 @@ writeFileSync(
   JSON.stringify({ source: "eve src/lib/modules.ts, executed", modules: MODULES.length, resolve, search, at }) + "\n",
 );
 console.log(`${MODULES.length} modules, ${resolve.length} commands, ${at.length} paths`);
+
+// the "open in evevoid" links the live site writes (src/lib/native.ts, its /native page), executed, so the app is checked against the
+// spelling the site really uses; skipped with a note when the checkout has no such page yet
+try {
+  const { appLink, NATIVE_TRY } = await import(pathToFileURL(join(eve, "src/lib/native.ts")).href);
+  const commands = [...new Set([...MODULES.map((m) => m.code), ...NATIVE_TRY, "MKT a/b?c=d&e", "KILL é", "MAP  JITA ", "MKT 100% pure"])];
+  writeFileSync(
+    new URL("../crates/evo-hooks/tests/fixtures/site-links.json", import.meta.url),
+    JSON.stringify({ source: "eve src/lib/native.ts appLink, executed", links: commands.map((c) => ({ command: c, link: appLink(c) })) }) + "\n",
+  );
+  console.log(`${commands.length} site links`);
+} catch (e) {
+  console.log(`no site links: ${e.code ?? e.message}`);
+}
