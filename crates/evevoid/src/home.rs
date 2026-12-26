@@ -15,7 +15,7 @@ use evo_ui::widgets::{self, Head, galley, head, spaced, text, text_mid, text_rig
 use evo_ui::{Cv, Skin};
 
 /// the modules that are drawn natively; every other card says it lives on the web for now
-pub const NATIVE: &[&str] = &["MKT", "IND", "INTEL", "INC", "FW", "FIT"];
+pub const NATIVE: &[&str] = &["MKT", "IND", "INTEL", "INC", "FW", "FIT", "ROUTE"];
 
 /// what the home screen asks the app to do
 #[derive(Clone, Copy)]
@@ -107,8 +107,11 @@ fn console(ui: &mut Ui, go: &mut Option<Go>) {
         head(ui, Head { title: "console", note: "evevoid node", ..Head::default() });
         ui.add_space(4.0);
         let status = format!("window up · {} of {} desks native", NATIVE.len(), MODULES.len());
-        let rows: [(&str, &str); 3] =
-            [("focus", "market depth · industry math · fittings · live intel"), ("stack", "rust · wayland · vulkan · baked sde"), ("status", &status)];
+        let rows: [(&str, &str); 3] = [
+            ("focus", "market depth · industry math · fittings · gate routes · live intel"),
+            ("stack", "rust · wayland · vulkan · baked sde"),
+            ("status", &status),
+        ];
         for (k, v) in rows {
             let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
             let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());

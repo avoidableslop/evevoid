@@ -7,11 +7,12 @@
 //!   cargo xtask pictures   draw the golden pictures again (then look at them before committing)
 //!   cargo xtask oracle     rebuild the theme fixture from tools/oracle (compiles xcywm-px's own theme.rs)
 //!   cargo xtask modules DIR  rebuild the module table and its fixture from the eve checkout at DIR
-//!   cargo xtask sde DIR    bake the game data (types, groups, regions, systems, stations) and its search oracle from the eve checkout at DIR
+//!   cargo xtask sde DIR    bake the game data (types, groups, regions, systems, stations, the map of places and stargates) and its search oracle from the eve checkout at DIR
 //!   cargo xtask industry DIR  bake the blueprints and rigs and rebuild the industry fixtures by running eve's industry code from the checkout at DIR
 //!   cargo xtask intel DIR  rebuild the intel fixture by running eve's own paste parsers (src/lib/eve/intel.ts) from the checkout at DIR
 //!   cargo xtask war DIR    rebuild the war room fixture by running eve's own faction-warfare board (src/server/services/fw.ts) and security display (format.ts) from the checkout at DIR
 //!   cargo xtask fit DIR    rebuild the fitting fixture by running eve's own fitting engine (src/lib/fit) on over a thousand fits and pastes from the checkout at DIR
+//!   cargo xtask route DIR  rebuild the route fixture by running eve's own route planner (src/lib/eve/route-graph.ts, jump.ts) on the real map and on made-up ones from the checkout at DIR
 //!   cargo xtask esi DIR    rebuild the books and histories in ESI's shape that eve's own mock ESI makes, for the client's tests
 //!   cargo xtask format DIR rebuild the number-format fixture by running eve's own format.ts from the checkout at DIR
 //!   cargo xtask wave DIR   rebuild the module-card wave fixture by running eve's own wave.ts from the checkout at DIR
@@ -43,6 +44,7 @@ fn main() -> ExitCode {
         "intel" => node_with_eve("intel", "tools/gen-intel.mjs", &rest),
         "war" => node_with_eve("war", "tools/gen-war.mjs", &rest),
         "fit" => node_with_eve("fit", "tools/gen-fit.mjs", &rest),
+        "route" => node_with_eve("route", "tools/gen-route.mjs", &rest),
         "esi" => node_with_eve("esi", "tools/gen-esi-fixtures.mjs", &rest),
         "format" => node_with_eve("format", "tools/gen-format.mjs", &rest),
         "wave" => node_with_eve("wave", "tools/gen-wave.mjs", &rest),

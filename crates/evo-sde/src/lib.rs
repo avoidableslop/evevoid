@@ -2,6 +2,9 @@
 //! the constellations, the systems with their security and constellation, and the NPC stations. It is read from `data/sde.tsv`, which `tools/gen-sde.mjs` makes from eve's own
 //! baked files (themselves made from CCP's static-data export), so evevoid and eve.xcy.cx never disagree about what an item is called.
 //!
+//! `map` holds where each system lies and which stargates join them, read from `data/map.tsv` in the order eve lists them (the route
+//! planner's tie rule depends on that order).
+//!
 //! Names borrow from the embedded text: nothing is copied, and the one parse at first use takes a few milliseconds.
 //!
 //! `search` and `resolve` are eve's `type-search.ts` ported with its quirks (prefix before substring, separate quotas, the cut at two
@@ -9,6 +12,7 @@
 
 pub mod hubs;
 pub mod industry;
+pub mod map;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

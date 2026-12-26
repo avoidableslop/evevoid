@@ -281,7 +281,7 @@
 <rect x="810.8" y="92" width="14" height="14" fill="#ff2a4b"/>
 <rect class="pulse" style="animation-delay:0s" x="810.8" y="92" width="14" height="14" fill="#ff2a4b" fill-opacity="0"/>
 <text x="84" y="251" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="15" fill="#b8babc" xml:space="preserve">E V E   O N L I N E ,   N A T I V E .</text>
-<text x="84" y="283" font-family="'Geist',Inter,ui-sans-serif,system-ui,'Segoe UI',Roboto,sans-serif" font-size="15" fill="#acaeb0" >Market, industry, intel and war desks in one Rust binary, drawn on the GPU in xcyOS's own look.</text>
+<text x="84" y="283" font-family="'Geist',Inter,ui-sans-serif,system-ui,'Segoe UI',Roboto,sans-serif" font-size="15" fill="#acaeb0" >Market, industry, intel, war, fit and route desks in one Rust binary, drawn on the GPU in xcyOS's own look.</text>
 <rect x="84" y="313" width="108" height="26" fill="#18181b"/>
 <rect x="84" y="313" width="108" height="1" fill="#912c3d"/>
 <rect x="84" y="338" width="108" height="1" fill="#912c3d"/>

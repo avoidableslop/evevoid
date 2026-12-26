@@ -406,6 +406,49 @@ pub fn tile(ui: &mut Ui, size: Vec2, on: bool, add: impl FnOnce(&mut Cv, Rect, C
     resp
 }
 
+/// a compact choice (a pill of a row of them): a cell with a word in it, lit when it is the one chosen
+pub fn cell(ui: &mut Ui, s: &str, on: bool, min_w: f32) -> Response {
+    let sk = Skin::get(ui.ctx());
+    let t = sk.look.theme;
+    let g = galley(ui, s, &sk.faces.small, if on { t.text_hi } else { t.text_dim });
+    let (rect, resp) = ui.allocate_exact_size(vec2((g.size().x + 16.0).max(min_w), 24.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, s));
+    if ui.is_rect_visible(rect) {
+        let hov = resp.hovered();
+        let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
+        if on {
+            cv.wash_v(rect, t.red.alpha(0.30), t.red.alpha(0.12));
+        } else if hov {
+            cv.fill(rect, t.red.alpha(0.07));
+        }
+        cv.outline(
+            rect,
+            if on {
+                t.red
+            } else if hov {
+                t.red.alpha(0.6)
+            } else {
+                t.border.lerp(t.text_faint, 0.25)
+            },
+            1.0,
+        );
+        text_center(&mut cv, g, rect);
+        ui.painter().add(cv.finish());
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// the small spaced caption at the left of a row of controls, `width` wide
+pub fn caption(ui: &mut Ui, s: &str, width: f32) {
+    let sk = Skin::get(ui.ctx());
+    let t = sk.look.theme;
+    let g = spaced(ui, s, &sk.faces.micro, t.text_faint, 1.6);
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 26.0), Sense::hover());
+    let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
+    text_mid(&mut cv, g, rect.min.x, rect);
+    ui.painter().add(cv.finish());
+}
+
 /// a one-line field in a box; returns the text edit's response
 pub fn field(ui: &mut Ui, id: Id, text_: &mut String, hint: &str, width: f32) -> Response {
     let sk = Skin::get(ui.ctx());

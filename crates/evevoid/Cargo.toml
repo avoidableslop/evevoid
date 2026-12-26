@@ -18,6 +18,7 @@ evo-fit = { path = "../evo-fit" }
 evo-market = { path = "../evo-market" }
 evo-industry = { path = "../evo-industry" }
 evo-intel = { path = "../evo-intel" }
+evo-route = { path = "../evo-route" }
 evo-war = { path = "../evo-war" }
 evo-sde = { path = "../evo-sde" }
 evo-hooks = { path = "../evo-hooks" }

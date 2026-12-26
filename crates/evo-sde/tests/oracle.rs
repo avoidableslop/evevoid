@@ -1,5 +1,6 @@
 //! The baked data and its search against what eve's own files and `type-search.ts` say (`tools/gen-sde.mjs` writes the fixture).
 
+use evo_sde::map::{Map, Place};
 use evo_sde::{Sde, hubs};
 use serde_json::Value;
 
@@ -142,4 +143,49 @@ fn it_parses_fast_enough_to_do_at_start() {
     assert!(n > 20_000);
     // generous: a debug build on a busy machine; the release build takes a few milliseconds
     assert!(took < std::time::Duration::from_secs(3), "{took:?}");
+}
+
+#[test]
+fn the_map_is_eves() {
+    let f = fixture();
+    let map = Map::get();
+    let c = &f["counts"];
+    assert_eq!(map.places().len(), c["systems"].as_u64().unwrap() as usize, "a place for every system");
+    assert_eq!(map.jumps().len(), c["jumps"].as_u64().unwrap() as usize);
+    let at: std::collections::HashMap<u32, &Place> = map.places().iter().map(|p| (p.id, p)).collect();
+    assert_eq!(at.len(), map.places().len(), "a system is placed once");
+    for p in f["records"]["points"].as_array().unwrap() {
+        let got = at[&(p["i"].as_u64().unwrap() as u32)];
+        assert_eq!((got.x, got.y, got.z), (p["x"].as_f64().unwrap(), p["y"].as_f64().unwrap(), p["z"].as_f64().unwrap()));
+    }
+    // in the order of eve's own list: the first of the sample and the stride are the same rows
+    let jumps = f["records"]["jumps"].as_array().unwrap();
+    for (k, j) in jumps.iter().enumerate() {
+        let want = (j[0].as_u64().unwrap() as u32, j[1].as_u64().unwrap() as u32);
+        assert_eq!(map.jumps()[k * map.jumps().len() / jumps.len()], want, "gate pair {k}");
+    }
+    // every system the map places is one the game data names, and the other way round
+    let sde = Sde::get();
+    assert!(map.places().iter().all(|p| sde.system(p.id).is_some()));
+    assert!(map.jumps().iter().all(|(a, b)| at.contains_key(a) && at.contains_key(b)), "a gate joins two placed systems");
+}
+
+#[test]
+fn a_damaged_map_is_refused_with_the_line() {
+    for (text, want) in [
+        ("#systems\tid\n\t1\t0\t0\n", "line 2: 3 fields, wanted 4"),
+        ("#systems\tid\n\t1\t0\tx\t0\n", "line 2: y is not a number"),
+        ("#jumps\tfrom\n\t1\n", "line 2: 1 fields, wanted 2"),
+        ("#jumps\tfrom\n\t1\t-2\n", "line 2: system id is not a number"),
+        ("\t1\t2\n", "line 1: a row before any section"),
+        ("#stars\n", "line 1: a section called"),
+        ("#jumps\tfrom\nno tab here\n", "line 2: a row that does not start with a tab"),
+        ("#systems\tid\n\t1\t0\t0\t0\n", "no systems or no stargates"),
+        ("", "no systems or no stargates"),
+    ] {
+        let err = Map::parse(text).err().unwrap_or_else(|| panic!("{text:?} was accepted"));
+        assert!(err.0.starts_with(want), "{text:?}: {err}");
+    }
+    let two = Map::parse("# evevoid map v1. x\n#systems\tid\tx\ty\tz\n\t7\t1.5\t-2\t0\n\n#jumps\tfrom\tto\n\t7\t8\n").expect("a small map parses");
+    assert_eq!((two.places(), two.jumps()), (&[Place { id: 7, x: 1.5, y: -2.0, z: 0.0 }][..], &[(7, 8)][..]));
 }

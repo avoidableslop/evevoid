@@ -1,0 +1,19 @@
+[package]
+name = "evo-route"
+description = "The route engine of eve.xcy.cx in Rust: the gate path (fewest jumps, or the one that keeps out of lowsec) and the capital jump-drive chain with its fuel and fatigue; pure, no window, no file, no network"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+evo-core = { path = "../evo-core" }
+evo-intel = { path = "../evo-intel" }
+evo-sde = { path = "../evo-sde" }
+
+[dev-dependencies]
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

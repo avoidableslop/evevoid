@@ -1081,6 +1081,7 @@ dependencies = [
  "evo-industry",
  "evo-intel",
  "evo-market",
+ "evo-route",
  "evo-sde",
  "evo-theme",
  "evo-ui",
@@ -1151,6 +1152,16 @@ dependencies = [
 name = "evo-market"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "evo-route"
+version = "0.1.0"
+dependencies = [
+ "evo-core",
+ "evo-intel",
+ "evo-sde",
  "serde_json",
 ]
 

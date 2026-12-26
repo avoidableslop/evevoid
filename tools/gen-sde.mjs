@@ -4,7 +4,7 @@
 //
 //   node tools/gen-sde.mjs /path/to/eve            (Node 22.18+ strips the types itself)
 //
-// writes crates/evo-sde/data/sde.tsv (what the crate embeds) and crates/evo-sde/tests/fixtures/sde-oracle.json
+// writes crates/evo-sde/data/sde.tsv and crates/evo-sde/data/map.tsv (what the crate embeds) and crates/evo-sde/tests/fixtures/sde-oracle.json
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -45,6 +45,16 @@ out.push(`#stations\tid\tname\tsystem\tregion`);
 for (const s of stations) out.push(["", s.i, clean(s.n), s.s, s.r].join("\t"));
 writeFileSync(new URL("../crates/evo-sde/data/sde.tsv", import.meta.url), out.join("\n") + "\n");
 
+// the map: each system's place in light-years and the stargate pairs between them, in the order eve's own file lists them (which is the
+// order its route planner walks them in, and a tie between two equal routes is settled by that order)
+const map = [];
+map.push(`# evevoid map v1. Made by tools/gen-sde.mjs from eve's public/data/universe.json (CCP static-data export, build ${meta.build}, ${meta.release}). Do not edit.`);
+map.push(`#systems\tid\tx\ty\tz`);
+for (const s of universe.systems) map.push(["", s.i, num(s.x), num(s.y), num(s.z)].join("\t"));
+map.push(`#jumps\tfrom\tto`);
+for (const [a, b] of universe.jumps) map.push(["", a, b].join("\t"));
+writeFileSync(new URL("../crates/evo-sde/data/map.tsv", import.meta.url), map.join("\n") + "\n");
+
 // what eve's own search answers: every prefix of some names, mid-name pieces, other cases, short and odd queries
 const rng = (() => {
   let h = 2463534242;
@@ -76,10 +86,12 @@ const records = {
   constellations: universe.consts.map((c) => ({ i: c.i, n: c.n, r: universe.regions[c.r].i })),
   systems: sample(universe.systems, 150).map((s) => ({ i: s.i, n: s.n, r: universe.regions[s.r].i, c: universe.consts[s.c].i, s: s.s ?? null })),
   stations: sample(stations, 150).map((s) => ({ i: s.i, n: s.n, s: s.s, r: s.r })),
+  points: sample(universe.systems, 200).map((s) => ({ i: s.i, x: s.x, y: s.y, z: s.z })),
+  jumps: sample(universe.jumps, 300),
 };
-const counts = { types: types.length, groups: groups.length, regions: universe.regions.length, constellations: universe.consts.length, systems: universe.systems.length, stations: stations.length };
+const counts = { types: types.length, groups: groups.length, regions: universe.regions.length, constellations: universe.consts.length, systems: universe.systems.length, stations: stations.length, jumps: universe.jumps.length };
 writeFileSync(
   new URL("../crates/evo-sde/tests/fixtures/sde-oracle.json", import.meta.url),
   JSON.stringify({ source: "eve public/data + src/lib/eve/type-search.ts, executed", build: meta.build, counts, search, records }) + "\n",
 );
-console.log(`${types.length} types, ${groups.length} market groups, ${universe.regions.length} regions, ${universe.consts.length} constellations, ${universe.systems.length} systems, ${stations.length} stations; ${search.length} searches`);
+console.log(`${types.length} types, ${groups.length} market groups, ${universe.regions.length} regions, ${universe.consts.length} constellations, ${universe.systems.length} systems, ${universe.jumps.length} gate pairs, ${stations.length} stations; ${search.length} searches`);

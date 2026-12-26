@@ -9,6 +9,7 @@ pub mod grid;
 pub mod home;
 pub mod industry;
 pub mod intel;
+pub mod route;
 pub mod war;
 pub mod xcyos;
 

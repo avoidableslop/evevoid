@@ -1,6 +1,6 @@
 //! The pieces of the industry desk, drawn the way the rest of the app is: whole pixels, the colours and type of the style in force.
 
-use egui::{Rect, Response, Sense, Ui, vec2};
+use egui::{Rect, Sense, Ui, vec2};
 use evo_core::format::{dur_long, isk, isk_full, num, pct};
 use evo_industry::{Job, PriceSide, Sec, Structure};
 use evo_sde::industry::{Activity, Rig};
@@ -8,7 +8,7 @@ use evo_sde::{Sde, Type};
 use evo_theme::C;
 use evo_ui::Skin;
 use evo_ui::cv::{Cv, r};
-use evo_ui::widgets::{self, galley, label_galley, spaced, text, text_center, text_mid, text_right};
+use evo_ui::widgets::{self, galley, label_galley, spaced, text, text_mid, text_right};
 
 use super::model::{Controls, Row, trim as trim_num};
 
@@ -132,50 +132,8 @@ pub fn header(ui: &mut Ui, ty: &Type, sde: &Sde, made: Made, status: &Status, no
 }
 
 /// a small spaced label that sits in front of a row of controls, in a column as wide as the widest of them
-fn label(ui: &mut Ui, s: &str, width: f32) {
-    let sk = Skin::get(ui.ctx());
-    let t = sk.look.theme;
-    let g = spaced(ui, s, &sk.faces.micro, t.text_faint, 1.6);
-    let (rect, _) = ui.allocate_exact_size(vec2(width, 26.0), Sense::hover());
-    let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
-    text_mid(&mut cv, g, rect.min.x, rect);
-    ui.painter().add(cv.finish());
-}
-
 /// the labels of the controls panel: the column they sit in is as wide as the widest in the style in force
 const LABELS: [&str; 8] = ["RUNS", "BLUEPRINT ME", "BLUEPRINT TE", "FACILITY", "RIG  ·  XL-SET", "SECURITY", "SYSTEM", "PRICED OFF"];
-
-/// a compact choice: a cell with a word in it, lit when it is the one chosen
-pub fn cell(ui: &mut Ui, s: &str, on: bool, min_w: f32) -> Response {
-    let sk = Skin::get(ui.ctx());
-    let t = sk.look.theme;
-    let g = galley(ui, s, &sk.faces.small, if on { t.text_hi } else { t.text_dim });
-    let (rect, resp) = ui.allocate_exact_size(vec2((g.size().x + 16.0).max(min_w), 24.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, s));
-    if ui.is_rect_visible(rect) {
-        let hov = resp.hovered();
-        let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
-        if on {
-            cv.wash_v(rect, t.red.alpha(0.30), t.red.alpha(0.12));
-        } else if hov {
-            cv.fill(rect, t.red.alpha(0.07));
-        }
-        cv.outline(
-            rect,
-            if on {
-                t.red
-            } else if hov {
-                t.red.alpha(0.6)
-            } else {
-                t.border.lerp(t.text_faint, 0.25)
-            },
-            1.0,
-        );
-        text_center(&mut cv, g, rect);
-        ui.painter().add(cv.finish());
-    }
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-}
 
 /// everything the controls panel needs to know that is not a control
 pub struct Know<'a> {
@@ -208,7 +166,7 @@ pub fn controls(ui: &mut Ui, c: &mut Controls, runs_text: &mut String, k: &Know<
     let lw = LABELS.iter().map(|l| spaced(ui, l, &sk.faces.micro, t.text_faint, 1.6).size().x).fold(0.0, f32::max).ceil() + 16.0;
     // runs
     ui.horizontal(|ui| {
-        label(ui, "RUNS", lw);
+        widgets::caption(ui, "RUNS", lw);
         let resp = widgets::field(ui, egui::Id::unique("ind-runs"), runs_text, "runs", 96.0);
         if resp.changed() {
             runs_text.retain(|ch| ch.is_ascii_digit());
@@ -233,18 +191,18 @@ pub fn controls(ui: &mut Ui, c: &mut Controls, runs_text: &mut String, k: &Know<
     });
     if k.activity == Activity::Manufacturing {
         ui.horizontal(|ui| {
-            label(ui, "BLUEPRINT ME", lw);
+            widgets::caption(ui, "BLUEPRINT ME", lw);
             for me in 0..=10u8 {
-                if cell(ui, &me.to_string(), c.me == me, 30.0).clicked() {
+                if widgets::cell(ui, &me.to_string(), c.me == me, 30.0).clicked() {
                     c.me = me;
                     out.any = true;
                 }
             }
         });
         ui.horizontal(|ui| {
-            label(ui, "BLUEPRINT TE", lw);
+            widgets::caption(ui, "BLUEPRINT TE", lw);
             for te in (0..=20u8).step_by(2) {
-                if cell(ui, &te.to_string(), c.te == te, 30.0).clicked() {
+                if widgets::cell(ui, &te.to_string(), c.te == te, 30.0).clicked() {
                     c.te = te;
                     out.any = true;
                 }
@@ -252,7 +210,7 @@ pub fn controls(ui: &mut Ui, c: &mut Controls, runs_text: &mut String, k: &Know<
         });
     }
     ui.horizontal(|ui| {
-        label(ui, "FACILITY", lw);
+        widgets::caption(ui, "FACILITY", lw);
         for s in &k.structures {
             if widgets::button(ui, s.name, widgets::Tone::Ghost, c.structure == s.id, true).clicked() {
                 c.structure = s.id;
@@ -264,17 +222,17 @@ pub fn controls(ui: &mut Ui, c: &mut Controls, runs_text: &mut String, k: &Know<
     let has_set = s.set != "-";
     if has_set {
         ui.horizontal_top(|ui| {
-            label(ui, &format!("RIG  ·  {}-SET", s.set), lw);
+            widgets::caption(ui, &format!("RIG  ·  {}-SET", s.set), lw);
             ui.vertical(|ui| {
                 ui.horizontal_wrapped(|ui| {
-                    if cell(ui, "none", c.rig.is_none(), 48.0).clicked() {
+                    if widgets::cell(ui, "none", c.rig.is_none(), 48.0).clicked() {
                         c.rig = None;
                         out.any = true;
                     }
                     for rig in &k.rigs {
                         let short = rig.name.trim_start_matches("Standup ").trim_start_matches(&format!("{}-Set ", s.set));
                         let mark = format!("{short}  ·  -{}% ", trim_num(rig.material_bonus.max(rig.time_bonus)));
-                        let resp = cell(ui, &mark, c.rig == Some(rig.type_id), 48.0);
+                        let resp = widgets::cell(ui, &mark, c.rig == Some(rig.type_id), 48.0);
                         let what = format!(
                             "{}: materials -{}%, time -{}% (before where it stands scales them)",
                             rig.name,
@@ -298,7 +256,7 @@ pub fn controls(ui: &mut Ui, c: &mut Controls, runs_text: &mut String, k: &Know<
         });
     }
     ui.horizontal(|ui| {
-        label(ui, "SECURITY", lw);
+        widgets::caption(ui, "SECURITY", lw);
         for sec in Sec::ALL {
             let name = match sec {
                 Sec::High => "High-sec",
@@ -312,7 +270,7 @@ pub fn controls(ui: &mut Ui, c: &mut Controls, runs_text: &mut String, k: &Know<
         }
     });
     ui.horizontal_top(|ui| {
-        label(ui, "SYSTEM", lw);
+        widgets::caption(ui, "SYSTEM", lw);
         ui.vertical(|ui| {
             ui.horizontal(|ui| {
                 let resp = widgets::field(ui, egui::Id::unique("ind-system"), &mut c.system, "system name", 220.0);
@@ -349,7 +307,7 @@ pub fn controls(ui: &mut Ui, c: &mut Controls, runs_text: &mut String, k: &Know<
         });
     });
     ui.horizontal(|ui| {
-        label(ui, "PRICED OFF", lw);
+        widgets::caption(ui, "PRICED OFF", lw);
         for (side, name) in [(PriceSide::Buy, "the bids"), (PriceSide::Sell, "the asks")] {
             if widgets::button(ui, name, widgets::Tone::Ghost, c.side == side, true).clicked() {
                 c.side = side;
