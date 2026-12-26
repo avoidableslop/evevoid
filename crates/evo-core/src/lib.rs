@@ -1,6 +1,6 @@
-//! The part of evevoid that is about EVE Online and not about a screen: no drawing, no I/O. Stage 0 holds the module registry and the
-//! command grammar (`MKT TRITANIUM`, `MAP JITA`), both checked against the web app's own code. The market core, the fitting engine and the
-//! rest of eve's pure logic land here in later stages, each with the same kind of parity fixture.
+//! The part of evevoid that is about EVE Online and not about a screen: no drawing, no I/O. It holds the module registry and the
+//! command grammar (`MKT TRITANIUM`, `MAP JITA`), eve's number formats and the module cards' wave, each checked against the web app's own
+//! code by a parity fixture.
 
 pub mod format;
 pub mod modules;

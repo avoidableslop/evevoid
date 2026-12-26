@@ -1076,6 +1076,7 @@ dependencies = [
  "egui_kittest",
  "evo-core",
  "evo-esi",
+ "evo-fit",
  "evo-hooks",
  "evo-industry",
  "evo-intel",
@@ -1105,6 +1106,15 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "ureq",
+]
+
+[[package]]
+name = "evo-fit"
+version = "0.1.0"
+dependencies = [
+ "evo-intel",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

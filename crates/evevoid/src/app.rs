@@ -16,6 +16,7 @@ use evo_ui::{Backdrop, Domain, Skin, look_page};
 use evo_xcy::{Source, Store, Watcher};
 
 use crate::desk::{Desk, feed::Feed};
+use crate::fit;
 use crate::home::Go;
 use crate::industry;
 use crate::intel;
@@ -98,6 +99,7 @@ pub struct App {
     industry: industry::Desk,
     intel: intel::Desk,
     war: war::Desk,
+    fit: fit::Desk,
 }
 
 impl App {
@@ -140,6 +142,7 @@ impl App {
             industry: industry::Desk::new(),
             intel: intel::Desk::new(),
             war: war::Desk::new(),
+            fit: fit::Desk::new(),
         };
         if let Some(b) = opts.background {
             app.store.background = b;
@@ -207,6 +210,16 @@ impl App {
     /// the war room desk (for tests)
     pub fn war(&self) -> &war::Desk {
         &self.war
+    }
+
+    /// the fittings desk (for tests)
+    pub fn fit(&self) -> &fit::Desk {
+        &self.fit
+    }
+
+    /// the fittings desk, to put a fit in its box (for tests)
+    pub fn fit_mut(&mut self) -> &mut fit::Desk {
+        &mut self.fit
     }
 
     /// the intel desk, to put a paste in its box (for tests)
@@ -376,6 +389,7 @@ impl App {
                 let feed = self.feed.get_or_insert_with(|| Feed::live(ui.ctx().clone())).clone();
                 self.intel.show(ui, &feed, &arg);
             }
+            View::Module(m, arg) if m.code == "FIT" => self.fit.show(ui, &arg),
             View::Module(m, _) if m.code == "FW" || m.code == "INC" => {
                 let feed = self.feed.get_or_insert_with(|| Feed::live(ui.ctx().clone())).clone();
                 let animate = self.clock.is_none();

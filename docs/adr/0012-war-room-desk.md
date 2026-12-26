@@ -1,7 +1,5 @@
 # 0012: the war room desk
 
-**Status:** accepted, 2026-12-26.
-
 ## Context
 
 The next desk in the design's order is the war room: eve.xcy.cx's faction warfare, incursions, insurgency, sovereignty and leaderboard pages. The live half of the first two needs no EVE sign-in and only ESI's public routes (`/fw/systems/`, `/fw/stats/`, `/incursions/`); the other half is a year of history that eve bakes at build time from EVE Ref's archive of the same feeds. The archive host is not reachable from here, and neither is the insurgency feed (`www.eveonline.com`), so the history cannot be read, and a page claiming it would be claiming what nothing here could check. The window reads the live routes only.
@@ -31,7 +29,7 @@ The next desk in the design's order is the war room: eve.xcy.cx's faction warfar
 
 | what | how |
 |---|---|
-| the board, 134 boards + 2,958 input rows + 935 front-line rows | `tools/gen-war.mjs` runs eve's `fwBoard`; `evo-war/tests/parity.rs` replays it. Planted bugs were each seen to fail it; the ones that first survived (the order of operations in the percent) were the reason the awkward pairs went into the generator |
+| the board, 134 boards + 2,958 input rows + 935 front-line rows | `tools/gen-war.mjs` runs eve's `fwBoard`; `evo-war/tests/parity.rs` replays it. Planted bugs each fail it, including in the order of operations of the percent, which is why the generator holds awkward pairs |
 | a security shown, banded and coloured, 2,000+ values | the same generator runs eve's `format.ts`; the same test replays it |
 | the factions, their names and colours | the generator dumps eve's table; the test replays it against the colours of eve's stylesheet |
 | the ESI parsers and routes | `evo-esi` unit tests and `tests/client.rs` (paths, cache, wrong shapes refused and not kept); nineteen planted bugs on the parsers, each seen to fail |

@@ -1,10 +1,8 @@
 # 0011: the intel desk
 
-**Status:** accepted, 2026-12-26.
-
 ## Context
 
-The next desk in the design's order is intel, again one that needs no EVE sign-in. eve.xcy.cx's intel page takes pasted text and reads it three ways: a **local** list (one pilot name a line, as the chat window copies it), a **d-scan** (what the directional scanner lists: name, type, distance), and a **probe scan** (signature codes with a group, a name, a strength). A local is then looked up on ESI: names to ids, ids to corporation and alliance, the corporation and alliance names, and each pilot's security status. Everything it needs is public. What the page also does with a local (a danger check against zKillboard, the war boards, a dotlan feed) goes to hosts the sandbox cannot reach, and none of it is part of "paste, read, sort".
+The intel desk needs no EVE sign-in. eve.xcy.cx's intel page takes pasted text and reads it three ways: a **local** list (one pilot name a line, as the chat window copies it), a **d-scan** (what the directional scanner lists: name, type, distance), and a **probe scan** (signature codes with a group, a name, a strength). A local is then looked up on ESI: names to ids, ids to corporation and alliance, the corporation and alliance names, and each pilot's security status. Everything it needs is public. What the page also does with a local (a danger check against zKillboard, the war boards, a dotlan feed) goes to hosts the sandbox cannot reach, and none of it is part of "paste, read, sort".
 
 ## Decision
 
@@ -36,4 +34,4 @@ The next desk in the design's order is intel, again one that needs no EVE sign-i
 | the parsers, 6,754 pastes, 19,060 rows | `tools/gen-intel.mjs` runs eve's `intel.ts` and dumps every answer; `evo-intel/tests/parity.rs` replays them. Eleven planted bugs were each seen to fail it (a trim that missed the byte-order mark, a line terminator left out, a length counted in bytes, the name bounds 3 and 64 moved by one, the clock test, the dedupe, the longest run of spaces, and the two thresholds of the sniffer) |
 | the ESI routes | `evo-esi/tests/client.rs` against the loopback stand-in: the POST body and its cap, a call that 404s as a whole, the cache of names for a day, the error-limit floor for either kind of call, and a name that is not found; planted bugs on the caps and the lifetimes were each seen to fail it |
 | the roster | `intel/model.rs`: the pipeline, the steps never going backwards, the caps and the notes, and the ordering of every column, as plain functions with unit tests; about fifty planted bugs each seen to fail them (two that change nothing are equivalent and are documented) |
-| the desk | `tests/intel.rs` clicks and types in three styles and the states that matter (resolving, ESI down, a failed sheet, a failed names call, an over-cap local, all unknown, a d-scan, a probe scan, nothing recognisable); a planted bug in the page logic was seen to fail it, after a test was added for each that first survived |
+| the desk | `tests/intel.rs` clicks and types in three styles and the states that matter (resolving, ESI down, a failed sheet, a failed names call, an over-cap local, all unknown, a d-scan, a probe scan, nothing recognisable); planted bugs in the page logic each fail it |

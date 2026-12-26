@@ -4,6 +4,7 @@
 pub mod app;
 pub mod cli;
 pub mod desk;
+pub mod fit;
 pub mod grid;
 pub mod home;
 pub mod industry;

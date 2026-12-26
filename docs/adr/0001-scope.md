@@ -1,8 +1,6 @@
 # 0001: Void, Wayland, Vulkan, xcyOS
 
-**Decided** by xCy, 2026-12-26: "full void only, wayland only, linux only, xcyOS native", and "fully cut all crap, bloat and scope" for everything else.
-
-evevoid is built for one place. The decision is kept in the build, not in a sentence:
+evevoid is built for one place: Void Linux, Wayland, Vulkan and xcyOS, with no other OS, display server, distribution or init system in the build or the sources. The decision is kept in the build, not in a sentence:
 
 - the crate does not compile for another OS (`compile_error!`);
 - winit is built with Wayland only, wgpu with Vulkan only, and the event loop and backend are pinned in code so the environment cannot change them;

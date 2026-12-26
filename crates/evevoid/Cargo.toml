@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 evo-core = { path = "../evo-core" }
 evo-esi = { path = "../evo-esi" }
+evo-fit = { path = "../evo-fit" }
 evo-market = { path = "../evo-market" }
 evo-industry = { path = "../evo-industry" }
 evo-intel = { path = "../evo-intel" }

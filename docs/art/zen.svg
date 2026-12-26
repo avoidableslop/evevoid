@@ -63,7 +63,7 @@
 <text x="1018" y="99" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#dee1e6" xml:space="preserve">BENCH</text>
 <text x="1004" y="132" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#b8babc" xml:space="preserve">frame time, p99</text>
 <text x="1004" y="154" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#b8babc" xml:space="preserve">tessellate + text layout</text>
-<text x="1004" y="176" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#b8babc" xml:space="preserve">depth engine (next stage)</text>
+<text x="1004" y="176" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#b8babc" xml:space="preserve">depth walk, fit engine</text>
 <rect class="scan" style="animation-delay:0s" x="1004" y="190" width="6" height="12" fill="#4f5054"/>
 <rect class="scan" style="animation-delay:0.06s" x="1014.4" y="190" width="6" height="12" fill="#4f5054"/>
 <rect class="scan" style="animation-delay:0.12s" x="1024.8" y="190" width="6" height="12" fill="#4f5054"/>

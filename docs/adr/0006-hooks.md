@@ -1,6 +1,6 @@
 # 0006: how evevoid plugs into xcyOS
 
-xCy asked for "full native oxcyde / xcysh / xcywm / xcyOS deep integration". What that means in code was decided by reading what oxcyde reads, not by inventing a protocol.
+evevoid integrates with oxcyde, xcysh, xcywm and xcyOS through what oxcyde itself reads and documents, not through a protocol of its own.
 
 - **Standard interfaces only.** Notifications, the StatusNotifierItem tray with `dbusmenu`, and the Unity launcher entry are what xcysh already serves or watches, so evevoid works with any shell that does the same and needs nothing from xcysh that xcysh does not already do. Window control goes through xcywm's documented line-based IPC; its client crate is GPL, so evevoid writes the two requests it needs (`Focus`, `State`) itself.
 - **Files, not patches.** The launcher manifest, the bar script, the desktop entry and the autostart entry are plain files in the places oxcyde reads. `evevoid hooks install` writes them, `remove` takes back exactly those, and a file of the person's own under the same name is never touched.

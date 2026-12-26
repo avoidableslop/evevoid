@@ -1,10 +1,8 @@
 # 0009: the lit layer
 
-**Status:** accepted, 2026-12-26.
-
 ## Context
 
-After stage 1 xCy looked at the app next to eve.xcy.cx and said the new look was "very bleak and dumb" against the old one, and asked for the vibrant, crisp, cool style of the original. Rendering both side by side and measuring them showed why. The site is a true black floor (`#000`) with panels at `#060606`, steps of `#131313` and `#232323` edges, and a mono face everywhere; every panel has a `// 01 TITLE` header with a faint wash of its domain's colour, every figure sits in a `:: LABEL` tile with a corner wash in what it says (green for a bid, red for an ask), and each part of the site has its own accent: market mint, industry amber, intel violet, war coral. evevoid had a floor at `#0a0b0e`, panels at `#121215`, cards at `#18181b` (a grey step three to five times as bright as the site's), flat tiles, one accent on everything, sans body text and cards twice the size. The xcyOS themes are not the problem: the web look is close to the `phosphor` theme, and the rebuilt pages now read well in all fifteen.
+eve.xcy.cx is a true black floor (`#000`) with panels at `#060606`, steps of `#131313` and `#232323` edges, and a mono face everywhere; every panel has a `// 01 TITLE` header with a faint wash of its domain's colour, every figure sits in a `:: LABEL` tile with a corner wash in what it says (green for a bid, red for an ask), and each part of the site has its own accent: market mint, industry amber, intel violet, war coral. Plain xcyOS surfaces on a dark theme (a floor at `#0a0b0e`, panels at `#121215`, cards at `#18181b`) are a grey step three to five times as bright as the site's, and one accent on everything, flat tiles, sans body text and larger cards read dull beside it. The xcyOS themes are not the problem: the web look is close to the `phosphor` theme, and the pages read well in all fifteen once the layer below is on.
 
 ## Decision
 
@@ -19,12 +17,12 @@ After stage 1 xCy looked at the app next to eve.xcy.cx and said the new look was
 
 ## Why not
 
-- Changing the default theme to `phosphor`. It is the closest to the site, but the default follows oxcyde (noir) and that is xCy's to change.
+- Changing the default theme to `phosphor`. It is the closest to the site, but the default follows oxcyde (noir).
 - A second set of palettes for the web look: the lit layer works on whichever theme is on, so all fifteen keep working.
 - Shaders or blur for the glow: the washes are four vertex colours, the frame stays on the software Vulkan device in the gate, and the pictures stay deterministic.
 
 ## Consequences
 
-- All 56 golden pictures were redrawn; they are the review of this change.
+- The golden pictures are the review of the look.
 - Nothing here can be tuned against a real display from the sandbox: contrast was measured on the pictures, and the readability guard and high contrast still apply on top.
 - A way back to plain xcyOS surfaces (a switch on the Look page) is not built. It is one boolean in `page_look` if wanted.

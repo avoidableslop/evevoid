@@ -1,10 +1,8 @@
 # 0007: the background is eve's own glyph field, and the panels are glass
 
-**Status:** accepted, 2026-12-26.
-
 ## Context
 
-xCy asked for an animated in-app background that the user can switch on and off, and then said what they meant: the field that moves *behind the panel sections*, the one eve.xcy.cx has (`src/fx/drift.tsx`, "the ambient field"). It has to show through the cards, work in all three styles and every theme, cost nothing when it is off, and respect oxcyde's `reduce_motion`, `animations` and `lite`.
+The app has an animated background that the user can switch on and off: the field that moves *behind the panel sections*, the one eve.xcy.cx has (`src/fx/drift.tsx`, "the ambient field"). It has to show through the cards, work in all three styles and every theme, cost nothing when it is off, and respect oxcyde's `reduce_motion`, `animations` and `lite`.
 
 ## Decision
 
@@ -17,7 +15,7 @@ xCy asked for an animated in-app background that the user can switch on and off,
 
 ## Why not
 
-- Per-style scenes (a lattice, hex rain, a starfield): built first, thrown away when xCy said which background they meant. eve's field is the one that ties the app to the site.
+- Per-style scenes (a lattice, hex rain, a starfield): eve's field is the one that ties the app to the site.
 - Blur behind the panels (a real frosted glass): it needs a second render pass and a blur kernel every frame, it softens the hairlines the whole look rests on, and it costs on exactly the machines that cannot afford it.
 - A shader field: the glyph faces are the look; a shader would draw something else and would be one more thing the pictures could not check on every machine.
 
