@@ -1,105 +1,126 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 500" width="1280" height="500" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 540" width="1280" height="540" role="img" aria-labelledby="t d">
 <title id="t">Workspace</title>
-<desc id="d">The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry executed, and oxcyde's style file read; evo-theme, evo-core and evo-xcy feed evo-ui and the evevoid app, which draws to xcywm.</desc>
+<desc id="d">The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry and market maths executed, and oxcyde's style file read; evo-theme, evo-core, evo-market and evo-xcy feed evo-ui and the evevoid app, which draws to xcywm.</desc>
 <style>.sweep{animation:sweep 6s cubic-bezier(.55,0,.45,1) infinite}@keyframes sweep{0%{transform:translateX(-260px)}55%,100%{transform:translateX(1000px)}}.blink{animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}.flow{stroke-dasharray:5 7;animation:flow 1.1s linear infinite}@keyframes flow{to{stroke-dashoffset:-12}}.pulse{animation:pulse 2.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.3}}.scan{animation:scan 2.4s ease-in-out infinite}@keyframes scan{0%,100%{opacity:.25}50%{opacity:1}}.draw{stroke-dasharray:var(--l);stroke-dashoffset:var(--l);animation:draw 1.6s ease-out forwards}@keyframes draw{to{stroke-dashoffset:0}}.wave{animation:wave 9s linear infinite}@keyframes wave{to{transform:translateX(-120px)}}@media (prefers-reduced-motion:reduce){*{animation:none!important}.draw{stroke-dashoffset:0}}</style>
 <defs>
 <marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#ff2a4b"/></marker>
 </defs>
 <g shape-rendering="crispEdges">
-<rect x="0" y="0" width="1280" height="500" fill="#0a0b0e"/>
+<rect x="0" y="0" width="1280" height="540" fill="#0a0b0e"/>
 <text x="32" y="40" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#acaeb0" xml:space="preserve">WORKSPACE · WHO TALKS TO WHOM · WHAT PROVES EACH PART</text>
 <rect x="32" y="52" width="1216" height="1" fill="#4f5054"/>
-<rect x="32" y="80" width="262" height="84" fill="#0a0b0e"/>
-<rect x="32" y="80" width="262" height="1" fill="#4f5054"/>
-<rect x="32" y="163" width="262" height="1" fill="#4f5054"/>
-<rect x="32" y="81" width="1" height="82" fill="#4f5054"/>
-<rect x="293" y="81" width="1" height="82" fill="#4f5054"/>
-<rect x="44" y="95" width="6" height="6" fill="#a9b4c6"/>
-<text x="58" y="102" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">xcywm-px</text>
-<text x="46" y="124" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">theme.rs + style.rs</text>
-<text x="46" y="141" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">compiled unchanged</text>
-<rect x="32" y="204" width="262" height="84" fill="#0a0b0e"/>
-<rect x="32" y="204" width="262" height="1" fill="#4f5054"/>
-<rect x="32" y="287" width="262" height="1" fill="#4f5054"/>
-<rect x="32" y="205" width="1" height="82" fill="#4f5054"/>
-<rect x="293" y="205" width="1" height="82" fill="#4f5054"/>
-<rect x="44" y="219" width="6" height="6" fill="#a9b4c6"/>
-<text x="58" y="226" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">eve  modules.ts</text>
-<text x="46" y="248" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">src/lib/modules.ts</text>
-<text x="46" y="265" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">executed under node</text>
-<rect x="32" y="328" width="262" height="84" fill="#0a0b0e"/>
-<rect x="32" y="328" width="262" height="1" fill="#4f5054"/>
-<rect x="32" y="411" width="262" height="1" fill="#4f5054"/>
-<rect x="32" y="329" width="1" height="82" fill="#4f5054"/>
-<rect x="293" y="329" width="1" height="82" fill="#4f5054"/>
-<rect x="44" y="343" width="6" height="6" fill="#a9b4c6"/>
-<text x="58" y="350" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">style.json</text>
-<text x="46" y="372" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">~/.config/xcywm</text>
-<text x="46" y="389" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">read, never written</text>
-<rect x="400" y="80" width="250" height="84" fill="#121215"/>
-<rect x="400" y="80" width="250" height="1" fill="#4f5054"/>
-<rect x="400" y="163" width="250" height="1" fill="#4f5054"/>
-<rect x="400" y="81" width="1" height="82" fill="#4f5054"/>
-<rect x="649" y="81" width="1" height="82" fill="#4f5054"/>
-<rect x="412" y="95" width="6" height="6" fill="#a9b4c6"/>
-<text x="426" y="102" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evo-theme</text>
-<text x="414" y="124" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">palettes · themes · looks</text>
-<text x="414" y="141" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">pure: no window, no file</text>
-<rect x="400" y="204" width="250" height="84" fill="#121215"/>
-<rect x="400" y="204" width="250" height="1" fill="#4f5054"/>
-<rect x="400" y="287" width="250" height="1" fill="#4f5054"/>
-<rect x="400" y="205" width="1" height="82" fill="#4f5054"/>
-<rect x="649" y="205" width="1" height="82" fill="#4f5054"/>
-<rect x="412" y="219" width="6" height="6" fill="#a9b4c6"/>
-<text x="426" y="226" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evo-core</text>
-<text x="414" y="248" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">39 modules · command grammar</text>
-<text x="414" y="265" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">pure: no window, no file</text>
-<rect x="400" y="328" width="250" height="84" fill="#121215"/>
-<rect x="400" y="328" width="250" height="1" fill="#4f5054"/>
-<rect x="400" y="411" width="250" height="1" fill="#4f5054"/>
-<rect x="400" y="329" width="1" height="82" fill="#4f5054"/>
-<rect x="649" y="329" width="1" height="82" fill="#4f5054"/>
-<rect x="412" y="343" width="6" height="6" fill="#a9b4c6"/>
-<text x="426" y="350" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evo-xcy</text>
-<text x="414" y="372" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">xdg paths · look files</text>
-<text x="414" y="389" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">inotify, zero idle cost</text>
-<rect x="750" y="80" width="220" height="84" fill="#121215"/>
-<rect x="750" y="80" width="220" height="1" fill="#4f5054"/>
-<rect x="750" y="163" width="220" height="1" fill="#4f5054"/>
-<rect x="750" y="81" width="1" height="82" fill="#4f5054"/>
-<rect x="969" y="81" width="1" height="82" fill="#4f5054"/>
-<rect x="762" y="95" width="6" height="6" fill="#a9b4c6"/>
-<text x="776" y="102" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evo-ui</text>
-<text x="764" y="124" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">whole-pixel canvas</text>
-<text x="764" y="141" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">widgets in 3 styles</text>
-<rect x="1030" y="190" width="218" height="112" fill="#070709"/>
-<rect x="1030" y="190" width="218" height="1" fill="#c1374e"/>
-<rect x="1030" y="301" width="218" height="1" fill="#c1374e"/>
-<rect x="1030" y="191" width="1" height="110" fill="#c1374e"/>
-<rect x="1247" y="191" width="1" height="110" fill="#c1374e"/>
-<rect x="1042" y="205" width="6" height="6" fill="#ff2a4b"/>
-<text x="1056" y="212" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evevoid</text>
-<text x="1044" y="234" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">window · command line</text>
-<text x="1044" y="251" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">home · look · modules</text>
-<text x="1044" y="268" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">wayland + vulkan</text>
-<text x="400" y="444" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#b8babc" xml:space="preserve">174 theme cases · 1,688 commands · 135 paths · 38 pictures</text>
-<text x="400" y="464" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">each one replayed on every gate</text>
-<path d="M294 122 L400 122" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
-<path d="M294 246 L400 246" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
-<path d="M294 370 L400 370" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
-<path d="M650 122 L750 122" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
-<path d="M650 150 L690 150 L690 350 L650 350" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
-<path d="M970 122 L1000 122 L1000 220 L1030 220" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
-<path d="M650 246 L1030 246" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
-<path d="M650 370 L1000 370 L1000 272 L1030 272" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
-<line x1="1139" y1="302" x2="1139" y2="392" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
-<rect x="1030" y="392" width="218" height="54" fill="#0a0b0e"/>
-<rect x="1030" y="392" width="218" height="1" fill="#4f5054"/>
-<rect x="1030" y="445" width="218" height="1" fill="#4f5054"/>
-<rect x="1030" y="393" width="1" height="52" fill="#4f5054"/>
-<rect x="1247" y="393" width="1" height="52" fill="#4f5054"/>
-<rect x="1042" y="407" width="6" height="6" fill="#a9b4c6"/>
-<text x="1056" y="414" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">xcywm</text>
-<text x="1044" y="436" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">the compositor</text>
+<rect x="32" y="76" width="262" height="76" fill="#0a0b0e"/>
+<rect x="32" y="76" width="262" height="1" fill="#4f5054"/>
+<rect x="32" y="151" width="262" height="1" fill="#4f5054"/>
+<rect x="32" y="77" width="1" height="74" fill="#4f5054"/>
+<rect x="293" y="77" width="1" height="74" fill="#4f5054"/>
+<rect x="44" y="91" width="6" height="6" fill="#a9b4c6"/>
+<text x="58" y="98" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">xcywm-px</text>
+<text x="46" y="120" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">theme.rs + style.rs</text>
+<text x="46" y="137" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">compiled unchanged</text>
+<rect x="32" y="170" width="262" height="76" fill="#0a0b0e"/>
+<rect x="32" y="170" width="262" height="1" fill="#4f5054"/>
+<rect x="32" y="245" width="262" height="1" fill="#4f5054"/>
+<rect x="32" y="171" width="1" height="74" fill="#4f5054"/>
+<rect x="293" y="171" width="1" height="74" fill="#4f5054"/>
+<rect x="44" y="185" width="6" height="6" fill="#a9b4c6"/>
+<text x="58" y="192" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">eve  modules.ts</text>
+<text x="46" y="214" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">src/lib/modules.ts</text>
+<text x="46" y="231" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">executed under node</text>
+<rect x="32" y="264" width="262" height="76" fill="#0a0b0e"/>
+<rect x="32" y="264" width="262" height="1" fill="#4f5054"/>
+<rect x="32" y="339" width="262" height="1" fill="#4f5054"/>
+<rect x="32" y="265" width="1" height="74" fill="#4f5054"/>
+<rect x="293" y="265" width="1" height="74" fill="#4f5054"/>
+<rect x="44" y="279" width="6" height="6" fill="#a9b4c6"/>
+<text x="58" y="286" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">eve  market.ts + depth.ts</text>
+<text x="46" y="308" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">fees, books, the depth walk</text>
+<text x="46" y="325" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">executed under node</text>
+<rect x="32" y="358" width="262" height="76" fill="#0a0b0e"/>
+<rect x="32" y="358" width="262" height="1" fill="#4f5054"/>
+<rect x="32" y="433" width="262" height="1" fill="#4f5054"/>
+<rect x="32" y="359" width="1" height="74" fill="#4f5054"/>
+<rect x="293" y="359" width="1" height="74" fill="#4f5054"/>
+<rect x="44" y="373" width="6" height="6" fill="#a9b4c6"/>
+<text x="58" y="380" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">style.json</text>
+<text x="46" y="402" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">~/.config/xcywm</text>
+<text x="46" y="419" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">read, never written</text>
+<rect x="400" y="76" width="250" height="76" fill="#121215"/>
+<rect x="400" y="76" width="250" height="1" fill="#4f5054"/>
+<rect x="400" y="151" width="250" height="1" fill="#4f5054"/>
+<rect x="400" y="77" width="1" height="74" fill="#4f5054"/>
+<rect x="649" y="77" width="1" height="74" fill="#4f5054"/>
+<rect x="412" y="91" width="6" height="6" fill="#a9b4c6"/>
+<text x="426" y="98" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evo-theme</text>
+<text x="414" y="120" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">palettes · themes · looks</text>
+<text x="414" y="137" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">pure: no window, no file</text>
+<rect x="400" y="170" width="250" height="76" fill="#121215"/>
+<rect x="400" y="170" width="250" height="1" fill="#4f5054"/>
+<rect x="400" y="245" width="250" height="1" fill="#4f5054"/>
+<rect x="400" y="171" width="1" height="74" fill="#4f5054"/>
+<rect x="649" y="171" width="1" height="74" fill="#4f5054"/>
+<rect x="412" y="185" width="6" height="6" fill="#a9b4c6"/>
+<text x="426" y="192" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evo-core</text>
+<text x="414" y="214" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">39 modules · command grammar</text>
+<text x="414" y="231" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">pure: no window, no file</text>
+<rect x="400" y="264" width="250" height="76" fill="#121215"/>
+<rect x="400" y="264" width="250" height="1" fill="#4f5054"/>
+<rect x="400" y="339" width="250" height="1" fill="#4f5054"/>
+<rect x="400" y="265" width="1" height="74" fill="#4f5054"/>
+<rect x="649" y="265" width="1" height="74" fill="#4f5054"/>
+<rect x="412" y="279" width="6" height="6" fill="#a9b4c6"/>
+<text x="426" y="286" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evo-market</text>
+<text x="414" y="308" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">fees · order book · depth walk</text>
+<text x="414" y="325" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">pure: no window, no file</text>
+<rect x="400" y="358" width="250" height="76" fill="#121215"/>
+<rect x="400" y="358" width="250" height="1" fill="#4f5054"/>
+<rect x="400" y="433" width="250" height="1" fill="#4f5054"/>
+<rect x="400" y="359" width="1" height="74" fill="#4f5054"/>
+<rect x="649" y="359" width="1" height="74" fill="#4f5054"/>
+<rect x="412" y="373" width="6" height="6" fill="#a9b4c6"/>
+<text x="426" y="380" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evo-xcy</text>
+<text x="414" y="402" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">xdg paths · look files</text>
+<text x="414" y="419" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">inotify, zero idle cost</text>
+<rect x="750" y="76" width="220" height="76" fill="#121215"/>
+<rect x="750" y="76" width="220" height="1" fill="#4f5054"/>
+<rect x="750" y="151" width="220" height="1" fill="#4f5054"/>
+<rect x="750" y="77" width="1" height="74" fill="#4f5054"/>
+<rect x="969" y="77" width="1" height="74" fill="#4f5054"/>
+<rect x="762" y="91" width="6" height="6" fill="#a9b4c6"/>
+<text x="776" y="98" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evo-ui</text>
+<text x="764" y="120" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">whole-pixel canvas</text>
+<text x="764" y="137" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">widgets in 3 styles</text>
+<rect x="1030" y="170" width="218" height="170" fill="#070709"/>
+<rect x="1030" y="170" width="218" height="1" fill="#c1374e"/>
+<rect x="1030" y="339" width="218" height="1" fill="#c1374e"/>
+<rect x="1030" y="171" width="1" height="168" fill="#c1374e"/>
+<rect x="1247" y="171" width="1" height="168" fill="#c1374e"/>
+<rect x="1042" y="185" width="6" height="6" fill="#ff2a4b"/>
+<text x="1056" y="192" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">evevoid</text>
+<text x="1044" y="214" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">window · command line</text>
+<text x="1044" y="231" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">home · look · modules</text>
+<text x="1044" y="248" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">wayland + vulkan</text>
+<text x="400" y="470" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#b8babc" xml:space="preserve">174 theme cases · 1,688 commands · 135 paths</text>
+<text x="400" y="490" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#b8babc" xml:space="preserve">4,100 market cases · 38 pictures</text>
+<text x="400" y="512" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">each one replayed on every gate</text>
+<path d="M294 114 L400 114" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<path d="M294 208 L400 208" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<path d="M294 302 L400 302" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<path d="M294 396 L400 396" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<path d="M650 114 L750 114" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<path d="M650 150 L690 150 L690 384 L650 384" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<path d="M970 114 L1000 114 L1000 184 L1030 184" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<path d="M650 208 L1030 208" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<path d="M650 302 L1030 302" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<path d="M650 396 L1000 396 L1000 322 L1030 322" fill="none" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<line x1="1139" y1="340" x2="1139" y2="410" stroke="#ff2a4b" stroke-width="1.4" class="flow" marker-end="url(#ar)"/>
+<rect x="1030" y="410" width="218" height="54" fill="#0a0b0e"/>
+<rect x="1030" y="410" width="218" height="1" fill="#4f5054"/>
+<rect x="1030" y="463" width="218" height="1" fill="#4f5054"/>
+<rect x="1030" y="411" width="1" height="52" fill="#4f5054"/>
+<rect x="1247" y="411" width="1" height="52" fill="#4f5054"/>
+<rect x="1042" y="425" width="6" height="6" fill="#a9b4c6"/>
+<text x="1056" y="432" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">xcywm</text>
+<text x="1044" y="454" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">the compositor</text>
 </g>
 </svg>

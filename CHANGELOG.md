@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: stage 1, market core
+
+- `evo-market`: eve's fee model (sales tax and broker fee by skill and standing, the 1 % NPC floor, relist fees), the order book and tick quotes, and the depth walk that finds how many units of an arbitrage still pay. Pure, no dependencies.
+- Checked against eve's own `market.ts` and `depth.ts`: 4,100 cases replayed with every float compared bit for bit, including the edges a random book never lands on (a pair worth exactly the epsilon, exactly the margin floor, exactly break-even). Ten planted bugs were each seen to fail it.
+- `cargo xtask market ../eve` rebuilds the fixture.
+
 ## 0.1.0 (2026-12-26): stage 0
 
 - The window: winit on Wayland, egui on wgpu on Vulkan, whole-pixel drawing, no anti-aliasing.

@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/evo-theme", "crates/evo-xcy", "crates/evo-ui", "crates/evo-core", "crates/evevoid", "xtask"]
+members = ["crates/evo-theme", "crates/evo-xcy", "crates/evo-ui", "crates/evo-core",
+    "crates/evo-market", "crates/evevoid", "xtask"]
 default-members = ["crates/evevoid"]
 exclude = ["tools/oracle", "vendor"]
 

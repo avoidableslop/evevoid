@@ -27,6 +27,7 @@ fn main() -> ExitCode {
         "pictures" => pictures(true),
         "oracle" => oracle(),
         "modules" => modules(&rest),
+        "market" => market(&rest),
         "vendor" => vendor(),
         "art" => art::run(&root()),
         _ => Err(format!("unknown task {what:?}; see the top of xtask/src/main.rs")),
@@ -110,6 +111,11 @@ fn oracle() -> Res {
 fn modules(rest: &[String]) -> Res {
     let dir = rest.first().ok_or("cargo xtask modules DIR, where DIR is the eve checkout")?;
     run(Command::new("node").args(["tools/gen-modules.mjs", dir]))
+}
+
+fn market(rest: &[String]) -> Res {
+    let dir = rest.first().ok_or("cargo xtask market DIR, where DIR is the eve checkout")?;
+    run(Command::new("node").args(["tools/gen-market.mjs", dir]))
 }
 
 // ---- launcher --------------------------------------------------------------------------------------------------------------

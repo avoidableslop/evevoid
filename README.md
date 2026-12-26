@@ -74,12 +74,13 @@ Both Zen builds compile and run: on an AVX-512 Intel machine each one drew a pic
 
 ## Working on it
 
-<p align="center"><img src="docs/art/architecture.svg" alt="The workspace: evo-theme, evo-core, evo-xcy, evo-ui, evevoid, and what proves each" width="100%"></p>
+<p align="center"><img src="docs/art/architecture.svg" alt="The workspace: evo-theme, evo-core, evo-market, evo-xcy, evo-ui, evevoid, and what proves each" width="100%"></p>
 
 | crate | what it is |
 |---|---|
 | `evo-theme` | palettes, theme maths, the three styles, the look model. Pure: no window, no file |
 | `evo-core` | the 39 modules and the command grammar, generated from eve's own `modules.ts`. Pure |
+| `evo-market` | eve's market maths: fees and taxes by skill and standing, the order book, the depth walk that finds how many units still pay. Pure, no dependencies; checked bit for bit against eve's own `market.ts` and `depth.ts` |
 | `evo-xcy` | where oxcyde's and evevoid's look files are, reading, atomic writing, the inotify watcher |
 | `evo-ui` | the whole-pixel canvas and every widget, in all three styles, plus the Look page |
 | `evevoid` | the window, the command line, the home screen and the module pages |
@@ -91,11 +92,12 @@ cargo xtask scope      # only the scope check
 cargo xtask pictures   # draw the golden pictures again (look at them before you commit them)
 cargo xtask oracle     # rebuild the theme fixture from tools/oracle (xcywm-px's own code, compiled and run)
 cargo xtask modules ../eve   # rebuild the module table and its fixture from a checkout of eve
+cargo xtask market ../eve    # rebuild the market fixture: eve's own market.ts and depth.ts, executed under node
 cargo xtask vendor     # rebuild vendor/ from the registry (see vendor/README.md)
 cargo xtask art        # redraw docs/art from the real theme maths
 ```
 
-**There is no hosted CI.** The gate is the local one, and it must pass before anything goes to `main`. Parity is proved by replaying other programs' answers, not by asserting it: `tests/fixtures/theme-oracle.json` is what xcysh's own code computes, `modules-oracle.json` is what eve's own code answers, and the 38 pictures in `crates/evevoid/tests/snapshots` are the app itself, drawn by Vulkan and compared pixel for pixel. The gate prefers the software Vulkan device (`mesa-vulkan-lavapipe`) for them so they are the same on every machine.
+**There is no hosted CI.** The gate is the local one, and it must pass before anything goes to `main`. Parity is proved by replaying other programs' answers, not by asserting it: `tests/fixtures/theme-oracle.json` is what xcysh's own code computes, `modules-oracle.json` and `market-oracle.json` are what eve's own code answers, and the 38 pictures in `crates/evevoid/tests/snapshots` are the app itself, drawn by Vulkan and compared pixel for pixel. The gate prefers the software Vulkan device (`mesa-vulkan-lavapipe`) for them so they are the same on every machine.
 
 The design, with its decisions and the open questions, is in [docs/DESIGN.md](docs/DESIGN.md); the reasons behind the big choices are in [docs/adr](docs/adr).
 

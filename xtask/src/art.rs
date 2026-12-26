@@ -768,7 +768,7 @@ fn node(s: &mut Svg, x: f32, y: f32, w: f32, h: f32, title: &str, lines: &[&str]
 fn architecture() -> String {
     let l = look(Kind::Terminal, "noir", false);
     let t = l.theme;
-    let (w, h) = (1280.0, 500.0);
+    let (w, h) = (1280.0, 540.0);
     let mut s = Svg::new(w, h);
     s.rect(0.0, 0.0, w, h, t.bg);
     s.mono(32.0, 40.0, "WORKSPACE · WHO TALKS TO WHOM · WHAT PROVES EACH PART", t.text_faint, 12.0);
@@ -776,32 +776,37 @@ fn architecture() -> String {
     s.defs.push_str(&format!("<marker id=\"ar\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0L8 4L0 8Z\" fill=\"{}\"/></marker>\n", t.red.hex_str()));
     let flow = |s: &mut Svg, d: &str| s.path(d, None, Some((t.red, 1.4)), "class=\"flow\" marker-end=\"url(#ar)\"");
 
-    // truth on the left
-    node(&mut s, 32.0, 80.0, 262.0, 84.0, "xcywm-px", &["theme.rs + style.rs", "compiled unchanged"], &l, 2);
-    node(&mut s, 32.0, 204.0, 262.0, 84.0, "eve  modules.ts", &["src/lib/modules.ts", "executed under node"], &l, 2);
-    node(&mut s, 32.0, 328.0, 262.0, 84.0, "style.json", &["~/.config/xcywm", "read, never written"], &l, 2);
-    // crates in the middle
-    node(&mut s, 400.0, 80.0, 250.0, 84.0, "evo-theme", &["palettes · themes · looks", "pure: no window, no file"], &l, 0);
-    node(&mut s, 400.0, 204.0, 250.0, 84.0, "evo-core", &["39 modules · command grammar", "pure: no window, no file"], &l, 0);
-    node(&mut s, 400.0, 328.0, 250.0, 84.0, "evo-xcy", &["xdg paths · look files", "inotify, zero idle cost"], &l, 0);
-    node(&mut s, 750.0, 80.0, 220.0, 84.0, "evo-ui", &["whole-pixel canvas", "widgets in 3 styles"], &l, 0);
-    node(&mut s, 1030.0, 190.0, 218.0, 112.0, "evevoid", &["window · command line", "home · look · modules", "wayland + vulkan"], &l, 1);
+    // four rows: what is true on the left, the pure crates in the middle
+    let rows = [76.0_f32, 170.0, 264.0, 358.0];
+    node(&mut s, 32.0, rows[0], 262.0, 76.0, "xcywm-px", &["theme.rs + style.rs", "compiled unchanged"], &l, 2);
+    node(&mut s, 32.0, rows[1], 262.0, 76.0, "eve  modules.ts", &["src/lib/modules.ts", "executed under node"], &l, 2);
+    node(&mut s, 32.0, rows[2], 262.0, 76.0, "eve  market.ts + depth.ts", &["fees, books, the depth walk", "executed under node"], &l, 2);
+    node(&mut s, 32.0, rows[3], 262.0, 76.0, "style.json", &["~/.config/xcywm", "read, never written"], &l, 2);
+    node(&mut s, 400.0, rows[0], 250.0, 76.0, "evo-theme", &["palettes · themes · looks", "pure: no window, no file"], &l, 0);
+    node(&mut s, 400.0, rows[1], 250.0, 76.0, "evo-core", &["39 modules · command grammar", "pure: no window, no file"], &l, 0);
+    node(&mut s, 400.0, rows[2], 250.0, 76.0, "evo-market", &["fees · order book · depth walk", "pure: no window, no file"], &l, 0);
+    node(&mut s, 400.0, rows[3], 250.0, 76.0, "evo-xcy", &["xdg paths · look files", "inotify, zero idle cost"], &l, 0);
+    node(&mut s, 750.0, rows[0], 220.0, 76.0, "evo-ui", &["whole-pixel canvas", "widgets in 3 styles"], &l, 0);
+    node(&mut s, 1030.0, 170.0, 218.0, 170.0, "evevoid", &["window · command line", "home · look · modules", "wayland + vulkan"], &l, 1);
     // proofs under the pure crates
-    s.mono(400.0, 444.0, "174 theme cases · 1,688 commands · 135 paths · 38 pictures", t.text_dim, 12.0);
-    s.mono(400.0, 464.0, "each one replayed on every gate", t.text_faint, 11.0);
+    s.mono(400.0, 470.0, "174 theme cases · 1,688 commands · 135 paths", t.text_dim, 12.0);
+    s.mono(400.0, 490.0, "4,100 market cases · 38 pictures", t.text_dim, 12.0);
+    s.mono(400.0, 512.0, "each one replayed on every gate", t.text_faint, 11.0);
 
-    flow(&mut s, "M294 122 L400 122");
-    flow(&mut s, "M294 246 L400 246");
-    flow(&mut s, "M294 370 L400 370");
-    flow(&mut s, "M650 122 L750 122");
-    flow(&mut s, "M650 150 L690 150 L690 350 L650 350");
-    flow(&mut s, "M970 122 L1000 122 L1000 220 L1030 220");
-    flow(&mut s, "M650 246 L1030 246");
-    flow(&mut s, "M650 370 L1000 370 L1000 272 L1030 272");
+    let c = |y: f32| y + 38.0;
+    for r in [rows[0], rows[1], rows[2], rows[3]] {
+        flow(&mut s, &format!("M294 {} L400 {}", n(c(r)), n(c(r))));
+    }
+    flow(&mut s, &format!("M650 {} L750 {}", n(c(rows[0])), n(c(rows[0]))));
+    flow(&mut s, &format!("M650 {} L690 {} L690 {} L650 {}", n(c(rows[0]) + 36.0), n(c(rows[0]) + 36.0), n(c(rows[3]) - 12.0), n(c(rows[3]) - 12.0)));
+    flow(&mut s, &format!("M970 {} L1000 {} L1000 184 L1030 184", n(c(rows[0])), n(c(rows[0]))));
+    flow(&mut s, &format!("M650 {} L1030 {}", n(c(rows[1])), n(c(rows[1]))));
+    flow(&mut s, &format!("M650 {} L1030 {}", n(c(rows[2])), n(c(rows[2]))));
+    flow(&mut s, &format!("M650 {} L1000 {} L1000 322 L1030 322", n(c(rows[3])), n(c(rows[3]))));
     // the arrow from evevoid down to the compositor
-    s.line(1139.0, 302.0, 1139.0, 392.0, t.red, 1.4, "class=\"flow\" marker-end=\"url(#ar)\"");
-    node(&mut s, 1030.0, 392.0, 218.0, 54.0, "xcywm", &["the compositor"], &l, 2);
-    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry executed, and oxcyde's style file read; evo-theme, evo-core and evo-xcy feed evo-ui and the evevoid app, which draws to xcywm.")
+    s.line(1139.0, 340.0, 1139.0, 410.0, t.red, 1.4, "class=\"flow\" marker-end=\"url(#ar)\"");
+    node(&mut s, 1030.0, 410.0, 218.0, 54.0, "xcywm", &["the compositor"], &l, 2);
+    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry and market maths executed, and oxcyde's style file read; evo-theme, evo-core, evo-market and evo-xcy feed evo-ui and the evevoid app, which draws to xcywm.")
 }
 
 // ---- proof ---------------------------------------------------------------------------------------------------------------------------
@@ -818,29 +823,34 @@ fn proof(root: &Path) -> String {
     let paths = count(&root.join("crates/evo-core/tests/fixtures/modules-oracle.json"), "\"path\":");
     let pictures = fs::read_dir(root.join("crates/evevoid/tests/snapshots"))
         .map_or(0, |d| d.filter_map(Result::ok).filter(|e| e.path().extension().is_some_and(|x| x == "png")).count());
+    let market = fs::read_to_string(root.join("crates/evo-market/tests/fixtures/market-oracle.json"))
+        .ok()
+        .and_then(|j| j.split("\"caseTotal\":").nth(1).map(|r| r.chars().take_while(char::is_ascii_digit).collect::<String>()))
+        .unwrap_or_default();
     let (w, h) = (1280.0, 232.0);
     let mut s = Svg::new(w, h);
     s.rect(0.0, 0.0, w, h, t.bg);
     let stats = [
         (theme_cases.to_string(), "THEME CASES", "equal to xcysh's own code"),
-        (commands.to_string(), "COMMANDS", "resolve like eve.xcy.cx does"),
-        (paths.to_string(), "PATHS", "land in the module eve picks"),
-        (pictures.to_string(), "PICTURES", "3 styles x 15 themes, pixel for pixel"),
+        (commands.to_string(), "COMMANDS", "resolve like eve does"),
+        (paths.to_string(), "PATHS", "land where eve's land"),
+        (market, "MARKET CASES", "bit for bit with eve's maths"),
+        (pictures.to_string(), "PICTURES", "3 styles x 15 themes"),
         ("0".to_string(), "OTHER BACKENDS", "in the dependency tree"),
     ];
-    let cw = (w - 64.0 - 4.0 * 14.0) / 5.0;
+    let cw = (w - 64.0 - 5.0 * 12.0) / 6.0;
     for (i, (num, a, b)) in stats.iter().enumerate() {
-        let x = 32.0 + i as f32 * (cw + 14.0);
+        let x = 32.0 + i as f32 * (cw + 12.0);
         s.pxbox(x, 24.0, cw, 184.0, t.panel, t.border, 3.0, &l, false);
         // dots, not squares
         for (cx, cy) in text_cells(num) {
-            s.circle(x + 24.0 + cx as f32 * 8.4 + 3.1, 52.0 + cy as f32 * 8.4 + 3.1, 3.1, t.text);
+            s.circle(x + 20.0 + cx as f32 * 6.6 + 2.4, 52.0 + cy as f32 * 6.6 + 2.4, 2.4, t.text);
         }
-        s.rect(x + 22.0, 130.0, cw - 44.0, 1.0, t.border);
-        s.text(x + 22.0, 156.0, a, t.accent_text(), 11.0, MONO, "letter-spacing=\"2\"");
-        s.text(x + 22.0, 178.0, b, t.text_faint, 12.0, SANS, "");
+        s.rect(x + 18.0, 130.0, cw - 36.0, 1.0, t.border);
+        s.text(x + 18.0, 156.0, a, t.accent_text(), 10.0, MONO, "letter-spacing=\"1.5\"");
+        s.text(x + 18.0, 178.0, b, t.text_faint, 11.0, SANS, "");
     }
-    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths and golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
+    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market cases and golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
 }
 
 // ---- Zen ----------------------------------------------------------------------------------------------------------------------------
