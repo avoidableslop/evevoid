@@ -2,6 +2,7 @@
 //! what has to pass before anything is pushed to main.
 //!
 //!   cargo xtask check      fmt, clippy, every test (with the golden pictures), and the scope check below
+//!   cargo xtask launcher   the launcher picks the right build on invented CPUs
 //!   cargo xtask scope      Void / Wayland / Linux / xcyOS only: the dependency tree, the sources and the binary say so
 //!   cargo xtask pictures   draw the golden pictures again (then look at them before committing)
 //!   cargo xtask oracle     rebuild the theme fixture from tools/oracle (compiles xcywm-px's own theme.rs)
@@ -46,6 +47,7 @@ fn main() -> ExitCode {
         "format" => node_with_eve("format", "tools/gen-format.mjs", &rest),
         "wave" => node_with_eve("wave", "tools/gen-wave.mjs", &rest),
         "hooks" => hooks(),
+        "launcher" => launcher(),
         "vendor" => vendor(),
         "art" => art::run(&root()),
         _ => Err(format!("unknown task {what:?}; see the top of xtask/src/main.rs")),
@@ -181,12 +183,13 @@ const FLAGS_ZEN4: &str = "avx512f avx512bw avx512vl avx512_bf16 avx512vbmi";
 fn launcher() -> Res {
     let dir = root().join("target/launcher-test");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let cases: [(&str, &str, &str, Option<&str>); 5] = [
+    let cases: [(&str, &str, &str, Option<&str>); 6] = [
         ("AuthenticAMD", &format!("{FLAGS_V3} {FLAGS_ZEN4} avx512_vp2intersect"), "znver5", Some("znver5")),
         ("AuthenticAMD", &format!("{FLAGS_V3} {FLAGS_ZEN4}"), "znver4", Some("znver4")),
         ("GenuineIntel", &format!("{FLAGS_V3} {FLAGS_ZEN4} avx512_vp2intersect"), "v3", None),
         ("AuthenticAMD", &format!("{FLAGS_V3} {FLAGS_ZEN4} avx512_vp2intersect"), "v3", Some("v3")),
-        ("AuthenticAMD", "sse4_2 popcnt", "", None),
+        ("AuthenticAMD", "sse4_2 popcnt", "x86-64", None),
+        ("AuthenticAMD", &format!("{FLAGS_V3} {FLAGS_ZEN4} avx512_vp2intersect"), "x86-64", Some("x86-64")),
     ];
     for (i, (vendor, flags, want, installed)) in cases.iter().enumerate() {
         let info = dir.join(format!("cpuinfo-{i}"));
@@ -194,8 +197,8 @@ fn launcher() -> Res {
         // a library directory with the flavours that are "installed"
         let lib = dir.join(format!("lib-{i}"));
         fs::create_dir_all(&lib).map_err(|e| e.to_string())?;
-        for f in ["v3", "znver4", "znver5"] {
-            if installed.is_none_or(|only| only == f || f == "v3") {
+        for f in ["x86-64", "v3", "znver4", "znver5"] {
+            if installed.is_none_or(|only| only == f || f == "x86-64") {
                 let bin = lib.join(format!("evevoid-{f}"));
                 fs::write(&bin, "#!/bin/sh\n").map_err(|e| e.to_string())?;
                 run(Command::new("chmod").arg("+x").arg(&bin))?;
@@ -211,15 +214,11 @@ fn launcher() -> Res {
             .output()
             .map_err(|e| e.to_string())?;
         let got = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        if want.is_empty() {
-            if out.status.success() {
-                return Err(format!("launcher case {i}: a CPU without AVX2 must be refused, it chose {got:?}"));
-            }
-        } else if got != *want {
+        if got != *want {
             return Err(format!("launcher case {i}: wanted {want}, got {got:?}"));
         }
     }
-    println!("launcher picks the right build on 5 invented CPUs");
+    println!("launcher picks the right build on 6 invented CPUs");
     Ok(())
 }
 

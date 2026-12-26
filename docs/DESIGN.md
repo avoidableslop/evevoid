@@ -89,11 +89,9 @@ On top of the contract there is the **lit layer** (ADR 0009): on a dark theme th
 
 ## Zen
 
-One source, three builds: `x86-64-v3` (the control), `znver4`, `znver5`; `packaging/evevoid-launch` picks by CPU flags (override: `EVEVOID_FLAVOUR`). A flavour ships only if it beats the control in a benchmark on a machine of that kind. For the UI alone the gain is expected to be small, since it is bound by the GPU; the flavours earn their place in the number-crunching (the depth walk, the fitting engine). LTO fat, one codegen unit, `panic = abort`, stripped: the control build is 14.3 MB.
+The package holds one build, plain x86-64, which runs on every PC xcyOS runs on. The same source also builds as `x86-64-v3` (the control), `znver4` and `znver5`; `packaging/evevoid-launch` picks the best one installed by CPU flags (override: `EVEVOID_FLAVOUR`). A flavour ships only if it beats the control in a benchmark on a machine of that kind. For the UI alone the gain is expected to be small, since it is bound by the GPU; the flavours earn their place in the number-crunching (the depth walk, the fitting engine). LTO fat, one codegen unit, `panic = abort`, stripped: the control build is 14.3 MB.
 
 ## Open questions
 
 1. **Interface language.** xcysh speaks eight (ru en pt-BR es de fr uk pl). evevoid is English only. Wanted, and which?
-2. **The control build.** `x86-64-v3` ships as a floor for CPUs that are not Zen 4/5 with AVX-512. Keep it, or Zen 4/5 only?
-3. **Sign-in.** It needs an ESI application registered for a loopback redirect (`http://127.0.0.1:<port>/callback`). Who registers it, under which CCP account?
-4. **Release name.** First tag `v0.1.0`; the Void template waits for it.
+2. **Sign-in.** It needs an ESI application registered for a loopback redirect (`http://127.0.0.1:<port>/callback`). Who registers it, under which CCP account?

@@ -1,45 +1,37 @@
 # Template file for 'evevoid'
-#
-# DRAFT, never built: it needs a run of ./xbps-src on a Void machine. Fill in maintainer and checksum
-# when v0.1.0 is tagged, and check the dependency names against the repository.
+# The copy of system/srcpkgs/evevoid in the xcyOS tree, which is the one that builds. _commit and
+# checksum pin this repository's archive and move together, with revision.
 pkgname=evevoid
 version=0.1.0
 revision=1
+_commit=a2ee82bedb85f0bfd6336d2459b0ad061503a2f4
 archs="x86_64"
 build_style=cargo
-hostmakedepends="rust cargo"
+# opened at run time, so xbps-src cannot find them itself
 depends="vulkan-loader wayland libxkbcommon dbus xdg-utils"
 short_desc="EVE Online market, industry, intel and war desks, native for xcyOS"
-maintainer="TODO <todo@invalid>"
+maintainer="xcyOS Project <https://os.xcy.cx>"
 license="MIT"
 homepage="https://github.com/avoidableslop/evevoid"
-distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=TODO
+wrksrc="evevoid-${_commit}"
+distfiles="https://github.com/avoidableslop/evevoid/archive/${_commit}.tar.gz>${pkgname}-${version}.tar.gz"
+checksum=f67829b4ace95c3ba00708e3ebe9c27354da6ebf45f8f1a1836ab6dd872370c5
 # the tests draw through Vulkan; they run in the developer's gate, not in the builder
 make_check=no
 
-# one source, three builds: the control (x86-64-v3) and the two Zen flavours; evevoid-launch picks one at start
 do_build() {
-	local f cpu
-	for f in v3 znver4 znver5; do
-		cpu=$f
-		[ "$f" = v3 ] && cpu=x86-64-v3
-		RUSTFLAGS="${RUSTFLAGS} -C target-cpu=${cpu}" \
-			cargo build --release --locked --target ${RUST_TARGET} \
-			--target-dir target-${f} --package evevoid
-	done
+	cargo build --release --locked --target ${RUST_TARGET} --package evevoid
 }
 
 do_install() {
-	local f
-	for f in v3 znver4 znver5; do
-		vinstall target-${f}/${RUST_TARGET}/release/evevoid 755 usr/lib/evevoid evevoid-${f}
-	done
+	local b=target/${RUST_TARGET}/release/evevoid
+	vinstall $b 755 usr/lib/evevoid evevoid-x86-64
 	vbin packaging/evevoid-launch evevoid
 	vinstall packaging/cx.xcy.evevoid.desktop 644 usr/share/applications
 	vinstall packaging/cx.xcy.evevoid.svg 644 usr/share/icons/hicolor/scalable/apps
 	# xcysh's launcher reads usr/share/xcywm/integrations/*.json; the program writes its own manifest
-	target-v3/${RUST_TARGET}/release/evevoid hooks print manifest > ${wrksrc}/evevoid-integration.json
-	vinstall ${wrksrc}/evevoid-integration.json 644 usr/share/xcywm/integrations evevoid.json
+	$b hooks print manifest > evevoid-integration.json
+	vinstall evevoid-integration.json 644 usr/share/xcywm/integrations evevoid.json
 	vlicense LICENSE
+	vlicense NOTICE.md
 }

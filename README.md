@@ -105,7 +105,7 @@ cargo build --release
 
 <p align="center"><img src="docs/art/zen.svg" alt="One source, three builds: x86-64-v3, znver4, znver5, a launcher, and an empty bench" width="100%"></p>
 
-The same source builds three ways, and `packaging/evevoid-launch` starts the one that fits the CPU:
+The package holds the plain x86-64 build, which runs on every PC. The same source also builds three tuned ways, and `packaging/evevoid-launch` starts the best installed build that the CPU runs:
 
 ```sh
 RUSTFLAGS="-C target-cpu=znver4"  cargo build --release     # Zen 4
@@ -113,7 +113,7 @@ RUSTFLAGS="-C target-cpu=znver5"  cargo build --release     # Zen 5
 RUSTFLAGS="-C target-cpu=x86-64-v3" cargo build --release   # the control
 ```
 
-Both Zen builds compile and run: on an AVX-512 Intel machine each one drew a picture byte for byte equal to the control's. **No speed-up is claimed**, because none was measured: that needs real Zen hardware. A UI that draws a few thousand rectangles is bound by the GPU, not by the instruction set; the flavours are there for the number-crunching (the depth walk, the fitting engine), and each one ships only if it beats the control on the machine that matters.
+Both Zen builds compile and run: on an AVX-512 Intel machine each one drew a picture byte for byte equal to the control's. **No speed-up is claimed**, because none was measured: that needs real Zen hardware. A UI that draws a few thousand rectangles is bound by the GPU, not by the instruction set; the flavours are there for the number-crunching (the depth walk, the fitting engine), and each one goes into the package only once it beats the plain build on the machine that matters.
 
 ## Working on it
 
@@ -160,7 +160,7 @@ The design is in [docs/DESIGN.md](docs/DESIGN.md); the reasons behind the big ch
 
 ## Packaging
 
-`packaging/` holds the desktop entry, the icon, the launcher and a **draft, not yet built**, `xbps-src` template for Void, which also installs the launcher manifest where xcysh looks for it. Package names and the template's checksum need a real run on a Void machine.
+`packaging/` holds the desktop entry, the icon, the launcher and the `xbps-src` template, which also installs the launcher manifest where xcysh looks for it. On xcyOS: `oxcy pkg group add evevoid`.
 
 ## Licence
 
