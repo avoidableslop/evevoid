@@ -31,6 +31,30 @@ pub struct HistoryDay {
     pub volume: u64,
 }
 
+/// one row of `/markets/prices/`: the two prices CCP publishes for a type. Either may be missing (a type nobody has traded has no average;
+/// a few have no adjusted price), and a missing one is `None`, never a zero.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PriceRow {
+    pub type_id: u32,
+    /// the price job costs are taken from
+    pub adjusted: Option<f64>,
+    pub average: Option<f64>,
+}
+
+/// one row of `/industry/systems/`: the cost index of each activity in a solar system, as a fraction (0.03 is 3 %)
+#[derive(Clone, Debug, PartialEq)]
+pub struct SystemIndices {
+    pub system_id: u32,
+    pub indices: Vec<(String, f64)>,
+}
+
+impl SystemIndices {
+    /// the index of one activity (`manufacturing`, `reaction`, `researching_time_efficiency`, ...), when the system has one
+    pub fn index(&self, activity: &str) -> Option<f64> {
+        self.indices.iter().find(|(a, _)| a == activity).map(|(_, i)| *i)
+    }
+}
+
 fn shape(what: &str, i: usize, field: &str) -> Error {
     Error::Shape(format!("{what}[{i}]: {field} is missing or not what it should be"))
 }
@@ -84,6 +108,45 @@ pub fn parse_history(body: &str) -> Result<Vec<HistoryDay>, Error> {
             order_count: uint(d, "order_count").ok_or_else(|| bad("order_count"))?,
             volume: uint(d, "volume").ok_or_else(|| bad("volume"))?,
         });
+    }
+    Ok(out)
+}
+
+fn small(o: &Value, k: &str) -> Option<u32> {
+    u32::try_from(uint(o, k)?).ok()
+}
+
+/// `/markets/prices/`
+pub fn parse_prices(body: &str) -> Result<Vec<PriceRow>, Error> {
+    let v: Value = serde_json::from_str(body).map_err(|e| Error::Shape(format!("not JSON: {e}")))?;
+    let rows = v.as_array().ok_or_else(|| Error::Shape("prices are a list of types".into()))?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (i, r) in rows.iter().enumerate() {
+        let bad = |f: &str| shape("prices", i, f);
+        // a price that is there must be a number; one that is not there is not a zero
+        let maybe = |k: &str| match r.get(k) {
+            None | Some(Value::Null) => Ok(None),
+            Some(_) => price(r, k).map(Some).ok_or_else(|| bad(k)),
+        };
+        out.push(PriceRow { type_id: small(r, "type_id").ok_or_else(|| bad("type_id"))?, adjusted: maybe("adjusted_price")?, average: maybe("average_price")? });
+    }
+    Ok(out)
+}
+
+/// `/industry/systems/`
+pub fn parse_industry_systems(body: &str) -> Result<Vec<SystemIndices>, Error> {
+    let v: Value = serde_json::from_str(body).map_err(|e| Error::Shape(format!("not JSON: {e}")))?;
+    let rows = v.as_array().ok_or_else(|| Error::Shape("the indices are a list of systems".into()))?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (i, s) in rows.iter().enumerate() {
+        let bad = |f: &str| shape("systems", i, f);
+        let list = s.get("cost_indices").and_then(Value::as_array).ok_or_else(|| bad("cost_indices"))?;
+        let mut indices = Vec::with_capacity(list.len());
+        for c in list {
+            let activity = c.get("activity").and_then(Value::as_str).ok_or_else(|| bad("cost_indices.activity"))?;
+            indices.push((activity.to_string(), price(c, "cost_index").ok_or_else(|| bad("cost_indices.cost_index"))?));
+        }
+        out.push(SystemIndices { system_id: small(s, "solar_system_id").ok_or_else(|| bad("solar_system_id"))?, indices });
     }
     Ok(out)
 }
@@ -150,5 +213,29 @@ mod tests {
         assert!(parse_history(&day.replace("average", "mean").to_string()).is_err());
         assert!(parse_history(&format!("[{}]", day.replace("average", "mean"))).is_err());
         assert!(parse_history("{}").is_err());
+    }
+
+    #[test]
+    fn prices_are_read_and_a_missing_price_is_not_a_zero() {
+        let rows = parse_prices(r#"[{"adjusted_price":5.5,"average_price":6.25,"type_id":34},{"adjusted_price":100,"type_id":35},{"type_id":36},{"average_price":null,"adjusted_price":0,"type_id":37}]"#).unwrap();
+        assert_eq!(rows[0], PriceRow { type_id: 34, adjusted: Some(5.5), average: Some(6.25) });
+        assert_eq!(rows[1], PriceRow { type_id: 35, adjusted: Some(100.0), average: None });
+        assert_eq!(rows[2], PriceRow { type_id: 36, adjusted: None, average: None });
+        assert_eq!(rows[3], PriceRow { type_id: 37, adjusted: Some(0.0), average: None });
+        assert!(parse_prices("[]").unwrap().is_empty());
+        for bad in ["{}", "null", r#"[{"adjusted_price":1}]"#, r#"[{"type_id":34,"adjusted_price":"5"}]"#, r#"[{"type_id":34,"average_price":-1}]"#, r#"[{"type_id":-34}]"#] {
+            assert!(parse_prices(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn indices_are_read_by_activity() {
+        let body = r#"[{"cost_indices":[{"activity":"manufacturing","cost_index":0.0314},{"activity":"reaction","cost_index":0.0001}],"solar_system_id":30000142},{"cost_indices":[],"solar_system_id":30000144}]"#;
+        let s = parse_industry_systems(body).unwrap();
+        assert_eq!((s[0].system_id, s[0].index("manufacturing"), s[0].index("reaction"), s[0].index("invention")), (30000142, Some(0.0314), Some(0.0001), None));
+        assert_eq!((s[1].system_id, s[1].indices.len()), (30000144, 0));
+        for bad in ["{}", r#"[{"solar_system_id":1}]"#, r#"[{"solar_system_id":1,"cost_indices":[{"activity":"x"}]}]"#, r#"[{"solar_system_id":1,"cost_indices":[{"cost_index":1}]}]"#, r#"[{"cost_indices":[]}]"#] {
+            assert!(parse_industry_systems(bad).is_err(), "{bad}");
+        }
     }
 }

@@ -8,6 +8,7 @@
 //! UTF-16 units, JavaScript's idea of white space); `tests/oracle.rs` replays what eve's own code answered.
 
 pub mod hubs;
+pub mod industry;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

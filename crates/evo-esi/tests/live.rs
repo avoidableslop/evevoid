@@ -114,3 +114,25 @@ fn a_type_nobody_trades_has_an_empty_history_and_every_hub_has_a_book() {
         assert!(!book.orders.is_empty(), "region {region}");
     }
 }
+
+const JITA: u32 = 30_000_142;
+
+#[test]
+#[ignore = "needs the live ESI"]
+fn the_published_prices_and_cost_indices_read_whole() {
+    let (esi, _, _) = live();
+    let prices = esi.market_prices().expect("/markets/prices/");
+    assert!(prices.rows.len() > 5000, "{} types priced", prices.rows.len());
+    let trit = prices.rows.iter().find(|r| r.type_id == TRITANIUM).expect("Tritanium is priced");
+    assert!(trit.adjusted.is_some_and(|p| p > 0.0) && trit.average.is_some_and(|p| p > 0.0));
+    assert!(prices.rows.windows(2).all(|w| w[0].type_id != w[1].type_id), "each type once");
+    assert!(prices.fetched <= prices.expires);
+
+    let systems = esi.industry_systems().expect("/industry/systems/");
+    assert!(systems.systems.len() > 3000, "{} systems with indices", systems.systems.len());
+    let jita = systems.systems.iter().find(|s| s.system_id == JITA).expect("Jita has indices");
+    let m = jita.index("manufacturing").expect("a manufacturing index");
+    assert!(m > 0.0 && m < 1.0, "an index is a fraction: {m}");
+    assert!(systems.systems.iter().any(|s| s.index("reaction").is_some()), "some system has a reaction index");
+    eprintln!("{} types priced, {} systems indexed, Jita manufacturing {m}", prices.rows.len(), systems.systems.len());
+}

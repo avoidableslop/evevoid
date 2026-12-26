@@ -312,3 +312,43 @@ fn a_404_on_the_history_is_nobody_trading_it_and_any_other_failure_is_a_failure(
     let srv = StandIn::start(|_, _| Resp { status: 500, headers: vec![], body: "boom".into() });
     assert!(matches!(srv.client(&clock()).market_history(10000002, 34), Err(Error::Status { code: 500, .. })));
 }
+
+#[test]
+fn the_prices_and_the_cost_indices_come_from_their_own_routes_and_are_kept_for_what_ccp_says() {
+    let srv = StandIn::start(|h, _| {
+        let body = if h.path.ends_with("/markets/prices/") {
+            r#"[{"adjusted_price":5.5,"average_price":6.25,"type_id":34},{"adjusted_price":100,"type_id":35}]"#
+        } else {
+            r#"[{"cost_indices":[{"activity":"manufacturing","cost_index":0.0314},{"activity":"reaction","cost_index":0.0001}],"solar_system_id":30000142}]"#
+        };
+        Resp { status: 200, headers: vec![("Expires", http_date(T0 + 3600))], body: body.into() }
+    });
+    let now = clock();
+    let esi = srv.client(&now);
+    let p = esi.market_prices().unwrap();
+    assert_eq!(p.rows.len(), 2);
+    assert_eq!((p.rows[0].type_id, p.rows[0].adjusted, p.rows[0].average), (34, Some(5.5), Some(6.25)));
+    assert_eq!(p.rows[1].average, None, "a price CCP does not publish is not a zero");
+    assert_eq!((p.fetched, p.expires), (T0, T0 + 3600));
+    let s = esi.industry_systems().unwrap();
+    assert_eq!((s.systems[0].system_id, s.systems[0].index("manufacturing"), s.systems[0].index("reaction")), (30000142, Some(0.0314), Some(0.0001)));
+    let paths: Vec<String> = srv.hits().into_iter().map(|h| h.path).collect();
+    assert_eq!(paths, ["/latest/markets/prices/", "/latest/industry/systems/"]);
+    now.store(T0 + 3599, Ordering::SeqCst);
+    esi.market_prices().unwrap();
+    esi.industry_systems().unwrap();
+    assert_eq!(srv.hits().len(), 2, "an hour is an hour: nothing more was asked");
+}
+
+#[test]
+fn a_prices_or_indices_answer_of_the_wrong_shape_is_refused_and_not_kept() {
+    let srv = StandIn::start(|h, n| {
+        let good = if h.path.ends_with("/markets/prices/") { r#"[{"type_id":34,"adjusted_price":5}]"# } else { r#"[{"solar_system_id":1,"cost_indices":[]}]"# };
+        ok(if n <= 2 { r#"{"error":"nope"}"#.into() } else { good.into() })
+    });
+    let esi = srv.client(&clock());
+    assert!(matches!(esi.market_prices(), Err(Error::Shape(_))));
+    assert!(matches!(esi.industry_systems(), Err(Error::Shape(_))));
+    assert_eq!(esi.market_prices().unwrap().rows.len(), 1, "the bad answer was not cached");
+    assert_eq!(esi.industry_systems().unwrap().systems.len(), 1);
+}

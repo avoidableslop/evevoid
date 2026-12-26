@@ -15,7 +15,7 @@ mod date;
 mod model;
 mod net;
 
-pub use client::{Book, Error, Esi, History, Reply, Transport, USER_AGENT};
+pub use client::{Book, Error, Esi, History, IndustrySystems, Prices, Reply, Transport, USER_AGENT};
 pub use date::{http_date, parse_http_date};
-pub use model::{HistoryDay, MarketOrder, parse_history, parse_orders};
+pub use model::{HistoryDay, MarketOrder, PriceRow, SystemIndices, parse_history, parse_industry_systems, parse_orders, parse_prices};
 pub use net::Ureq;

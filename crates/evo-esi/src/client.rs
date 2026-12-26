@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::model::{HistoryDay, MarketOrder, parse_history, parse_orders};
+use crate::model::{HistoryDay, MarketOrder, PriceRow, SystemIndices, parse_history, parse_industry_systems, parse_orders, parse_prices};
 
 /// who is asking: the app and its page, nothing about the person using it
 pub const USER_AGENT: &str = concat!("evevoid/", env!("CARGO_PKG_VERSION"), " (+https://github.com/avoidableslop/evevoid)");
@@ -82,6 +82,22 @@ pub struct History {
     pub region_id: u32,
     pub type_id: u32,
     pub days: Vec<HistoryDay>,
+    pub fetched: u64,
+    pub expires: u64,
+}
+
+/// every type's published prices, the base of what a job costs to install
+#[derive(Clone, Debug, PartialEq)]
+pub struct Prices {
+    pub rows: Vec<PriceRow>,
+    pub fetched: u64,
+    pub expires: u64,
+}
+
+/// the cost index of every activity in every solar system
+#[derive(Clone, Debug, PartialEq)]
+pub struct IndustrySystems {
+    pub systems: Vec<SystemIndices>,
     pub fetched: u64,
     pub expires: u64,
 }
@@ -216,6 +232,18 @@ impl Esi {
             truncated = page == MAX_PAGES;
         }
         Ok(Book { region_id, type_id, orders, truncated, fetched, expires })
+    }
+
+    /// `/markets/prices/`: the adjusted and average price of every type that has one (CCP refreshes it about hourly)
+    pub fn market_prices(&self) -> Result<Prices, Error> {
+        let (body, fetched, expires) = self.text("/markets/prices/", |b| parse_prices(b).map(drop))?;
+        Ok(Prices { rows: parse_prices(&body)?, fetched, expires })
+    }
+
+    /// `/industry/systems/`: the cost index of every activity in every system that has one
+    pub fn industry_systems(&self) -> Result<IndustrySystems, Error> {
+        let (body, fetched, expires) = self.text("/industry/systems/", |b| parse_industry_systems(b).map(drop))?;
+        Ok(IndustrySystems { systems: parse_industry_systems(&body)?, fetched, expires })
     }
 
     /// the daily history of a type in a region

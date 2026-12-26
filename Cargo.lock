@@ -1119,6 +1119,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "evo-industry"
+version = "0.1.0"
+dependencies = [
+ "evo-market",
+ "evo-sde",
+ "serde_json",
+]
+
+[[package]]
 name = "evo-market"
 version = "0.1.0"
 dependencies = [
