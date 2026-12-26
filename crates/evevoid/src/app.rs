@@ -17,6 +17,7 @@ use evo_xcy::{Source, Store, Watcher};
 
 use crate::desk::{Desk, feed::Feed};
 use crate::home::Go;
+use crate::industry;
 use crate::xcyos::{self, Act, Hooks};
 
 const PAGE_MAX: f32 = 1240.0;
@@ -89,7 +90,10 @@ pub struct App {
     snapshot: Option<xcyos::Snapshot>,
     backdrop: Backdrop,
     clock: Option<f64>,
+    /// where every desk reads ESI from: one feed, shared, started when the first page that needs it is opened (tests bring their own)
+    feed: Option<Feed>,
     desk: Desk,
+    industry: industry::Desk,
 }
 
 impl App {
@@ -127,7 +131,9 @@ impl App {
             snapshot: opts.snapshot,
             backdrop: Backdrop::default(),
             clock: opts.clock,
-            desk: Desk::new(opts.market),
+            feed: opts.market,
+            desk: Desk::new(),
+            industry: industry::Desk::new(),
         };
         if let Some(b) = opts.background {
             app.store.background = b;
@@ -180,6 +186,11 @@ impl App {
     /// the market desk (for tests)
     pub fn desk(&self) -> &Desk {
         &self.desk
+    }
+
+    /// the industry desk (for tests)
+    pub fn industry(&self) -> &industry::Desk {
+        &self.industry
     }
 
     pub fn view(&self) -> &View {
@@ -329,7 +340,14 @@ impl App {
             View::Home => crate::home::show(ui, &mut go),
             View::Module(m, arg) if m.code == "MKT" => {
                 // a picture or a test has a fixed clock and nothing to wake; a window asks to be woken for the next thing to read
-                if let Some(next) = self.desk.show(ui, &arg, self.clock.is_none()) {
+                let feed = self.feed.get_or_insert_with(|| Feed::live(ui.ctx().clone())).clone();
+                if let Some(next) = self.desk.show(ui, &feed, &arg, self.clock.is_none()) {
+                    self.view = View::Module(m, next);
+                }
+            }
+            View::Module(m, arg) if m.code == "IND" => {
+                let feed = self.feed.get_or_insert_with(|| Feed::live(ui.ctx().clone())).clone();
+                if let Some(next) = self.industry.show(ui, &feed, &arg, self.clock.is_none()) {
                     self.view = View::Module(m, next);
                 }
             }

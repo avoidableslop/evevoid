@@ -128,7 +128,11 @@ pub fn parse_prices(body: &str) -> Result<Vec<PriceRow>, Error> {
             None | Some(Value::Null) => Ok(None),
             Some(_) => price(r, k).map(Some).ok_or_else(|| bad(k)),
         };
-        out.push(PriceRow { type_id: small(r, "type_id").ok_or_else(|| bad("type_id"))?, adjusted: maybe("adjusted_price")?, average: maybe("average_price")? });
+        out.push(PriceRow {
+            type_id: small(r, "type_id").ok_or_else(|| bad("type_id"))?,
+            adjusted: maybe("adjusted_price")?,
+            average: maybe("average_price")?,
+        });
     }
     Ok(out)
 }
@@ -223,7 +227,14 @@ mod tests {
         assert_eq!(rows[2], PriceRow { type_id: 36, adjusted: None, average: None });
         assert_eq!(rows[3], PriceRow { type_id: 37, adjusted: Some(0.0), average: None });
         assert!(parse_prices("[]").unwrap().is_empty());
-        for bad in ["{}", "null", r#"[{"adjusted_price":1}]"#, r#"[{"type_id":34,"adjusted_price":"5"}]"#, r#"[{"type_id":34,"average_price":-1}]"#, r#"[{"type_id":-34}]"#] {
+        for bad in [
+            "{}",
+            "null",
+            r#"[{"adjusted_price":1}]"#,
+            r#"[{"type_id":34,"adjusted_price":"5"}]"#,
+            r#"[{"type_id":34,"average_price":-1}]"#,
+            r#"[{"type_id":-34}]"#,
+        ] {
             assert!(parse_prices(bad).is_err(), "{bad}");
         }
     }
@@ -232,9 +243,18 @@ mod tests {
     fn indices_are_read_by_activity() {
         let body = r#"[{"cost_indices":[{"activity":"manufacturing","cost_index":0.0314},{"activity":"reaction","cost_index":0.0001}],"solar_system_id":30000142},{"cost_indices":[],"solar_system_id":30000144}]"#;
         let s = parse_industry_systems(body).unwrap();
-        assert_eq!((s[0].system_id, s[0].index("manufacturing"), s[0].index("reaction"), s[0].index("invention")), (30000142, Some(0.0314), Some(0.0001), None));
+        assert_eq!(
+            (s[0].system_id, s[0].index("manufacturing"), s[0].index("reaction"), s[0].index("invention")),
+            (30000142, Some(0.0314), Some(0.0001), None)
+        );
         assert_eq!((s[1].system_id, s[1].indices.len()), (30000144, 0));
-        for bad in ["{}", r#"[{"solar_system_id":1}]"#, r#"[{"solar_system_id":1,"cost_indices":[{"activity":"x"}]}]"#, r#"[{"solar_system_id":1,"cost_indices":[{"cost_index":1}]}]"#, r#"[{"cost_indices":[]}]"#] {
+        for bad in [
+            "{}",
+            r#"[{"solar_system_id":1}]"#,
+            r#"[{"solar_system_id":1,"cost_indices":[{"activity":"x"}]}]"#,
+            r#"[{"solar_system_id":1,"cost_indices":[{"cost_index":1}]}]"#,
+            r#"[{"cost_indices":[]}]"#,
+        ] {
             assert!(parse_industry_systems(bad).is_err(), "{bad}");
         }
     }

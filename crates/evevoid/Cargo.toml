@@ -15,6 +15,7 @@ path = "src/main.rs"
 evo-core = { path = "../evo-core" }
 evo-esi = { path = "../evo-esi" }
 evo-market = { path = "../evo-market" }
+evo-industry = { path = "../evo-industry" }
 evo-sde = { path = "../evo-sde" }
 evo-hooks = { path = "../evo-hooks" }
 evo-theme = { path = "../evo-theme" }

@@ -7,6 +7,7 @@
 //!   cargo xtask oracle     rebuild the theme fixture from tools/oracle (compiles xcywm-px's own theme.rs)
 //!   cargo xtask modules DIR  rebuild the module table and its fixture from the eve checkout at DIR
 //!   cargo xtask sde DIR    bake the game data (types, groups, regions, systems, stations) and its search oracle from the eve checkout at DIR
+//!   cargo xtask industry DIR  bake the blueprints and rigs and rebuild the industry fixtures by running eve's industry code from the checkout at DIR
 //!   cargo xtask esi DIR    rebuild the books and histories in ESI's shape that eve's own mock ESI makes, for the client's tests
 //!   cargo xtask format DIR rebuild the number-format fixture by running eve's own format.ts from the checkout at DIR
 //!   cargo xtask wave DIR   rebuild the module-card wave fixture by running eve's own wave.ts from the checkout at DIR
@@ -34,6 +35,7 @@ fn main() -> ExitCode {
         "modules" => modules(&rest),
         "market" => market(&rest),
         "sde" => node_with_eve("sde", "tools/gen-sde.mjs", &rest),
+        "industry" => node_with_eve("industry", "tools/gen-industry.mjs", &rest),
         "esi" => node_with_eve("esi", "tools/gen-esi-fixtures.mjs", &rest),
         "format" => node_with_eve("format", "tools/gen-format.mjs", &rest),
         "wave" => node_with_eve("wave", "tools/gen-wave.mjs", &rest),

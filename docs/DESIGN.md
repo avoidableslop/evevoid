@@ -1,6 +1,6 @@
 # evevoid: design
 
-*Status: stage 0 built, stage 1 mostly built: the market desk is in (2026-12-26). This document says what exists, what was decided and by whom, and what is still open.*
+*Status: stage 0 built, stage 1 mostly built: the market desk and the industry desk are in (2026-12-26). This document says what exists, what was decided and by whom, and what is still open.*
 
 ## Intent
 
@@ -63,10 +63,13 @@ On top of the contract there is the **lit layer** (ADR 0009): on a dark theme th
 | number formats, 11,713 cases | `tools/gen-format.mjs` runs eve's `format.ts` under Node on edge values and seeded random ones; `evo-core/tests/format.rs` replays them. It found a real bug in the port: `serde_json` reads a 17-digit price one bit off unless `float_roundtrip` is on, which printed `.15` where eve prints `.14`; a test pins it. Fourteen planted bugs, thirteen seen to fail (the fourteenth changes nothing at exactly 100) |
 | game data and search, 29,085 types + 403 searches | `tools/gen-sde.mjs` reads eve's baked files and `type-search.ts`; `evo-sde/tests` require the same counts, the same record for sampled ids and the same ranked ids for 403 queries |
 | the ESI client | `evo-esi/tests/client.rs` runs it against a loopback server written for the test: paging (a short page is the last, 404 past page one is the end, ten pages at most, duplicates by order id), cache bounds, `ETag`, back-off on `420` and `429`, a history that 404s meaning nobody traded it. More than a dozen planted bugs were each seen to fail (a dedupe, a boundary of the page count, a back-off kept too short, a 404 read as a failure). Run against the live ESI by hand on 2026-12-26 (`tests/live.rs`, ignored by default): a book matched an independent read exactly, a two-page book was walked, a revalidation got `304`. Not run for long; `420` and `429` never provoked live |
+| industry maths, 3,623 cases + 240 whole jobs | `tools/gen-industry.mjs` runs eve's `industry/*.ts` (material and time rounding, the job cost with its SCC surcharge and facility tax, structure and rig bonuses, whether a rig reaches a product, the quote of each line off the book) and dumps every answer; `evo-industry/tests/parity.rs` replays them with floats compared bit for bit, 240 of them whole jobs end to end. Planted bugs were each seen to fail it; the one that survived was equivalent (a `min` that changes nothing), and the cases it needed (research, invention, copying, a clamp, a role guard, zero runs) were added to the generator |
+| blueprints and rigs, 4,957 + 99 | `tools/gen-industry.mjs` bakes eve's `blueprints.json` and `rigs.json` into one table; `evo-sde/tests/industry.rs` requires the same counts and the same records for sampled ids |
+| the industry desk | `industry/model.rs` has what the page decides (what the controls are kept to, where a system stands, the Jita book, the cheapest systems, the depth note, the status line) as plain functions with unit tests; planted bugs on them were each seen to fail, and two guards that could never act were removed instead of tested. The page is drawn by `tests/industry.rs` in three styles and the states that matter (a reaction, a structure that cannot do the job, asks, no lists, ESI down, an item nothing builds, an unknown name), and the controls are clicked |
 | the market desk | `desk/model.rs` has the numbers (spread, flip, depth window, lanes, history stats) as plain functions with hand-checked unit tests; sixteen planted bugs, four of them first missed, each seen to fail after a test was added. The page is drawn from eve's mock data by `tests/desk.rs`, in three styles and seven states (landing, unknown name, not sold, down, another hub, lanes) |
 | xcyOS hooks, 42 actions and 10 bar lines | `tools/oracle-hooks` compiles xcysh's own manifest loader (`integrations.rs`) and bar-line parser (`plugins.rs`) unchanged; `cargo xtask hooks` stores what they make of evevoid's files; `evo-hooks/tests/hooks.rs` requires every action to load and every line to parse as meant, and every icon and colour to be one the shell draws (its loader does not check those). Twelve planted bugs were each seen to fail it |
 | the session bus | a private `dbus-daemon` per test, with stand-ins for the shell's notification server and tray watcher written to the shell's own signatures: types of the hints, a click coming back, the menu as the shell reads it, a watcher that appears late, the badge, no bus at all |
-| drawing, 56 pictures | `egui_kittest` draws the real app through wgpu on Vulkan: each style, each theme, dark and light, Look page, module page |
+| drawing, 66 pictures | `egui_kittest` draws the real app through wgpu on Vulkan: each style, each theme, dark and light, Look page, module page |
 | behaviour | tests click a style card and a swatch and type a command |
 | scope | `cargo xtask scope`: dependency tree, sources, binary. A planted X11 feature was seen to fail it |
 | launcher | five invented CPUs, no Zen core needed |
@@ -78,7 +81,7 @@ On top of the contract there is the **lit layer** (ADR 0009): on a dark theme th
 0. **Done.** Window, look, command line, registry, gate, art.
 1. **Market core.** *Mostly done.* Fees, order book, depth walk, pooling and number formats (`evo-market`, `evo-core`, against eve); the game data baked in (`evo-sde`); the ESI market client (`evo-esi`); the market desk. Still open: the ledger, the profit basket and reprocessing, which need sign-in or more of eve's code, and a longer run against the live ESI.
 2. **Sign-in and the rest of the data.** ESI client (blocking, a small thread pool, `ureq`), PKCE sign-in through the system browser, the refresh token in the Secret Service; characters, orders, wallet.
-3. **The other desks**, in the order of use: industry, intel, war room, fits, routes.
+3. **The other desks**, in the order of use: industry (*done* for one flat job: Jita prices, no sign-in; the make-or-buy tree, invention, research, copying and a hangar wait), intel, war room, fits, routes.
 4. **Zen flavours measured** on real hardware; ship the ones that win.
 
 ## Zen

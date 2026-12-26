@@ -790,7 +790,7 @@ fn architecture(root: &Path) -> String {
     node(&mut s, 400.0, rows[3], 250.0, 76.0, "evo-xcy", &["xdg paths · look files", "inotify, zero idle cost"], &l, 0);
     node(&mut s, 400.0, rows[4], 250.0, 76.0, "evo-hooks", &["launcher · bar · tray · cards", "one instance · links · IPC"], &l, 0);
     node(&mut s, 32.0, rows[5], 262.0, 76.0, "eve  format.ts + type-search", &["numbers, pooling, the search", "executed under node"], &l, 2);
-    node(&mut s, 400.0, rows[5], 250.0, 76.0, "evo-sde · evo-esi", &["game data baked in · ESI client", "paging · cache · back-off"], &l, 0);
+    node(&mut s, 400.0, rows[5], 250.0, 76.0, "evo-sde · esi · industry", &["game data · ESI · job maths", "cache · back-off · blueprints"], &l, 0);
     node(&mut s, 750.0, rows[0], 220.0, 76.0, "evo-ui", &["whole-pixel canvas", "widgets in 3 styles"], &l, 0);
     node(&mut s, 1030.0, 170.0, 218.0, 240.0, "evevoid", &["window · command line", "home · look · modules", "xcyOS page · alerts", "wayland + vulkan"], &l, 1);
     // proofs under the crates
@@ -818,7 +818,7 @@ fn architecture(root: &Path) -> String {
     // the arrow from evevoid down to the compositor and the shell, and back: ipc, the bus
     s.line(1139.0, 410.0, 1139.0, 480.0, t.red, 1.4, "class=\"flow\" marker-end=\"url(#ar)\"");
     node(&mut s, 1030.0, 480.0, 218.0, 78.0, "xcywm + xcysh", &["compositor · shell", "ipc socket · session bus"], &l, 2);
-    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry, market maths, number formats and type search executed, xcysh's manifest loader and bar parser compiled unchanged, and oxcyde's style file read; evo-theme, evo-core, evo-market, evo-sde, evo-esi, evo-xcy and evo-hooks feed evo-ui and the evevoid app, which draws to xcywm and talks to xcysh.")
+    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry, market and industry maths, number formats and type search executed, xcysh's manifest loader and bar parser compiled unchanged, and oxcyde's style file read; evo-theme, evo-core, evo-market, evo-industry, evo-sde, evo-esi, evo-xcy and evo-hooks feed evo-ui and the evevoid app, which draws to xcywm and talks to xcysh.")
 }
 
 // ---- proof ---------------------------------------------------------------------------------------------------------------------------
@@ -840,6 +840,10 @@ struct Counts {
     bar_lines: usize,
     pictures: usize,
     esi_tests: usize,
+    industry: String,
+    blueprints: String,
+    jobs: usize,
+    rigs: usize,
 }
 
 /// 29085 -> "29,085"
@@ -874,6 +878,14 @@ impl Counts {
         let sde = json("crates/evo-sde/tests/fixtures/sde-oracle.json");
         let search = sde.as_ref().and_then(|v| v["search"].as_array()).map_or(0, Vec::len);
         let types = sde.as_ref().and_then(|v| v["counts"]["types"].as_u64()).unwrap_or(0);
+        // every case of every list in the industry fixture, and the whole jobs among them
+        let industry_cases = json("crates/evo-industry/tests/fixtures/industry-oracle.json");
+        let industry =
+            industry_cases.as_ref().and_then(|v| v.as_object().map(|o| o.values().filter_map(|x| x.as_array()).map(Vec::len).sum::<usize>())).unwrap_or(0);
+        let jobs = industry_cases.as_ref().and_then(|v| v["jobs"].as_array()).map_or(0, Vec::len);
+        let built = json("crates/evo-sde/tests/fixtures/industry-oracle.json");
+        let blueprints = built.as_ref().and_then(|v| v["counts"]["blueprints"].as_u64()).unwrap_or(0);
+        let rigs = built.as_ref().and_then(|v| v["counts"]["rigs"].as_u64()).unwrap_or(0) as usize;
         let hooks = fs::read_to_string(root.join("crates/evo-hooks/tests/fixtures/shell-oracle.json")).unwrap_or_default();
         let esi_tests = ["src/date.rs", "src/model.rs", "src/client.rs", "src/net.rs", "tests/client.rs"]
             .iter()
@@ -891,6 +903,10 @@ impl Counts {
             bar_lines: hooks.matches("\"line\":").count(),
             pictures,
             esi_tests,
+            industry: grouped(industry),
+            blueprints: grouped(blueprints),
+            jobs,
+            rigs,
         }
     }
 }
@@ -899,7 +915,7 @@ fn proof(root: &Path) -> String {
     let l = look(Kind::Modern, "noir", false);
     let t = l.theme;
     let c = Counts::read(root);
-    let (w, h) = (1280.0, 624.0);
+    let (w, h) = (1280.0, 820.0);
     let mut s = Svg::new(w, h);
     s.rect(0.0, 0.0, w, h, t.bg);
     let stats = [
@@ -907,13 +923,17 @@ fn proof(root: &Path) -> String {
         (c.commands.clone(), "COMMANDS", "resolve like eve does"),
         (c.paths.to_string(), "PATHS", "land where eve's land"),
         (c.market.clone(), "MARKET CASES", "bit for bit with eve's maths"),
+        (c.industry.clone(), "INDUSTRY CASES", "bit for bit with eve's job maths"),
         (c.format.clone(), "NUMBER FORMATS", "print like eve prints them"),
         (c.search.to_string(), "TYPE SEARCHES", "find what eve's search finds"),
         (c.types.clone(), "GAME TYPES", "baked in, counted against eve's data"),
+        (c.blueprints.clone(), "BLUEPRINTS", "baked in, each with what it makes"),
+        (c.jobs.to_string(), "WHOLE JOBS", "priced end to end like eve's page"),
+        (c.rigs.to_string(), "RIGS", "with their reach, from the game's data"),
         (c.esi_tests.to_string(), "ESI TESTS", "against a stand-in, not the live API"),
         (c.shell_actions.to_string(), "SHELL ACTIONS", "loaded by xcysh's own loader"),
         (c.bar_lines.to_string(), "BAR LINES", "parsed by xcysh's own parser"),
-        (c.pictures.to_string(), "PICTURES", "3 styles x 15 themes, and the desk"),
+        (c.pictures.to_string(), "PICTURES", "3 styles x 15 themes, and the desks"),
         ("0".to_string(), "OTHER BACKENDS", "in the dependency tree"),
     ];
     let cw = (w - 64.0 - 3.0 * 12.0) / 4.0;
@@ -929,7 +949,7 @@ fn proof(root: &Path) -> String {
         s.text(x + 18.0, y + 132.0, a, t.accent_text(), 10.0, MONO, "letter-spacing=\"1.5\"");
         s.text(x + 18.0, y + 154.0, b, t.text_faint, 11.0, SANS, "");
     }
-    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market cases, number formats and type searches against eve's own code, the game types baked in, the tests of the ESI client (which runs against a stand-in), launcher actions and bar lines that xcysh's own code accepted, the golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
+    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market and industry cases, whole jobs, number formats and type searches against eve's own code, the game types, blueprints and rigs baked in, the tests of the ESI client (which runs against a stand-in), launcher actions and bar lines that xcysh's own code accepted, the golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
 }
 
 // ---- Zen ----------------------------------------------------------------------------------------------------------------------------

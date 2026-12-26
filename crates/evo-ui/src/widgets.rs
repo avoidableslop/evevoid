@@ -457,6 +457,7 @@ pub fn chip_button(ui: &mut Ui, text_: &str) -> Response {
     let t = sk.look.theme;
     let g = galley(ui, text_, &sk.faces.micro, t.text_dim);
     let (rect, resp) = ui.allocate_exact_size(vec2(g.size().x + 20.0, 24.0), Sense::click());
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, text_));
     if ui.is_rect_visible(rect) {
         let hov = resp.hovered();
         let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());

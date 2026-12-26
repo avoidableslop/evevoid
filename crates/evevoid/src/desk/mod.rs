@@ -47,17 +47,21 @@ struct Cache {
 }
 
 pub struct Desk {
-    feed: Option<Feed>,
     fees: Fees,
     hub: usize,
     query: String,
     cache: Cache,
 }
 
+impl Default for Desk {
+    fn default() -> Desk {
+        Desk::new()
+    }
+}
+
 impl Desk {
-    /// `feed` is where books come from; none is ESI itself, started when the page is first opened
-    pub fn new(feed: Option<Feed>) -> Desk {
-        Desk { feed, fees: fees_for(&DEFAULT_FEE_PROFILE), hub: 0, query: String::new(), cache: Cache::default() }
+    pub fn new() -> Desk {
+        Desk { fees: fees_for(&DEFAULT_FEE_PROFILE), hub: 0, query: String::new(), cache: Cache::default() }
     }
 
     /// the hub on show, as an index into the five
@@ -66,7 +70,7 @@ impl Desk {
     }
 
     /// the page of `MKT <arg>`; returns the argument of the market page to open next, when something on it was clicked
-    pub fn show(&mut self, ui: &mut Ui, arg: &str, animate: bool) -> Option<String> {
+    pub fn show(&mut self, ui: &mut Ui, feed: &Feed, arg: &str, animate: bool) -> Option<String> {
         let sde = Sde::get();
         let arg = arg.trim();
         if arg.is_empty() {
@@ -78,7 +82,7 @@ impl Desk {
         if !ty.marketable() {
             return self.not_traded(ui, &ty);
         }
-        self.item(ui, sde, &ty, animate);
+        self.item(ui, feed, sde, &ty, animate);
         None
     }
 
@@ -136,7 +140,7 @@ impl Desk {
         None
     }
 
-    fn item(&mut self, ui: &mut Ui, sde: &Sde, ty: &Type, animate: bool) {
+    fn item(&mut self, ui: &mut Ui, feed: &Feed, sde: &Sde, ty: &Type, animate: bool) {
         let ctx = ui.ctx().clone();
         let fees = self.fees;
         let plex = ty.id == PLEX_TYPE_ID;
@@ -148,7 +152,6 @@ impl Desk {
         if self.cache.type_id != ty.id {
             self.cache = Cache { type_id: ty.id, ..Cache::default() };
         }
-        let feed = self.feed.get_or_insert_with(|| Feed::live(ctx.clone()));
         let now = feed.now();
 
         // ask for what is wanted (the feed does so only when there is something to ask) and take what it has

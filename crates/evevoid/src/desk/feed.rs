@@ -4,11 +4,12 @@
 //! answer lands.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use evo_esi::{Book, Error, Esi, History, Ureq};
+use evo_esi::{Book, Error, Esi, History, IndustrySystems, Prices, Ureq};
 
 fn wall() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
@@ -19,6 +20,9 @@ pub type Key = (u32, u32);
 
 /// a failed request is tried again after this long, unless ESI named a time itself
 const RETRY: u64 = 30;
+/// at most this many requests are out at once, as eve's own industry pages ask in batches of six: a job of twenty materials asks for twenty
+/// books, and ESI is not a place to throw twenty requests at in one breath
+const OUT: usize = 6;
 
 struct Entry<T> {
     data: Option<Arc<T>>,
@@ -59,6 +63,8 @@ pub struct Got<T> {
     pub busy: bool,
 }
 
+/// a handle on the feed: a clone shares everything (the answers, the requests out, the limit), so that every desk asks one ESI
+#[derive(Clone)]
 pub struct Feed {
     esi: Arc<Esi>,
     now: Arc<dyn Fn() -> u64 + Send + Sync>,
@@ -66,19 +72,28 @@ pub struct Feed {
     wake: Option<egui::Context>,
     /// run the request in the caller (pictures and tests, which have nothing to wait for)
     inline: bool,
+    /// requests on their way, over all of the maps
+    out: Arc<AtomicUsize>,
     books: Map<Book>,
     histories: Map<History>,
+    /// the two answers of ESI that are one for the whole game, kept under the key `(0, 0)`
+    prices: Map<Prices>,
+    systems: Map<IndustrySystems>,
 }
 
 impl Feed {
+    fn make(esi: Arc<Esi>, now: Arc<dyn Fn() -> u64 + Send + Sync>, wake: Option<egui::Context>, inline: bool) -> Feed {
+        Feed { esi, now, wake, inline, out: Arc::default(), books: Map::default(), histories: Map::default(), prices: Map::default(), systems: Map::default() }
+    }
+
     /// requests run on threads of their own and wake `ctx` when they land
     pub fn new(esi: Arc<Esi>, now: impl Fn() -> u64 + Send + Sync + 'static, ctx: egui::Context) -> Feed {
-        Feed { esi, now: Arc::new(now), wake: Some(ctx), inline: false, books: Map::default(), histories: Map::default() }
+        Feed::make(esi, Arc::new(now), Some(ctx), false)
     }
 
     /// every request is answered before the call returns
     pub fn inline(esi: Arc<Esi>, now: impl Fn() -> u64 + Send + Sync + 'static) -> Feed {
-        Feed { esi, now: Arc::new(now), wake: None, inline: true, books: Map::default(), histories: Map::default() }
+        Feed::make(esi, Arc::new(now), None, true)
     }
 
     /// CCP's ESI over the network. `EVEVOID_ESI_BASE` names another server with the same routes (a mirror on the loopback, say), which is
@@ -103,6 +118,16 @@ impl Feed {
         self.want(&self.histories, (region, type_id), |h| h.expires, move |esi| esi.market_history(region, type_id))
     }
 
+    /// ESI's published prices of every type (adjusted and average); one answer for the whole game
+    pub fn prices(&self) -> Got<Prices> {
+        self.want(&self.prices, (0, 0), |p| p.expires, |esi| esi.market_prices())
+    }
+
+    /// the cost index of each activity in each system; one answer for the whole game
+    pub fn systems(&self) -> Got<IndustrySystems> {
+        self.want(&self.systems, (0, 0), |s| s.expires, |esi| esi.industry_systems())
+    }
+
     fn want<T: Send + Sync + 'static>(
         &self,
         map: &Map<T>,
@@ -120,14 +145,20 @@ impl Feed {
                     (Some(d), None) => now >= expires(d),
                     (None, None) => true,
                 };
+            // over the limit it waits, not busy and not failed: the next answer to land wakes the window, and it asks again then
+            let due = due && (self.inline || self.out.load(Ordering::SeqCst) < OUT);
+            if due {
+                self.out.fetch_add(1, Ordering::SeqCst);
+            }
             e.busy |= due;
             due
         };
         if due {
-            let (esi, map2, now_fn, wake) = (self.esi.clone(), map.clone(), self.now.clone(), self.wake.clone());
+            let (esi, map2, now_fn, wake, out) = (self.esi.clone(), map.clone(), self.now.clone(), self.wake.clone(), self.out.clone());
             let job = move || {
                 let r = fetch(&esi);
                 let at = now_fn();
+                out.fetch_sub(1, Ordering::SeqCst);
                 let mut m = lock(&map2);
                 let e = m.entry(key).or_default();
                 e.busy = false;
@@ -153,6 +184,7 @@ impl Feed {
                 job();
             } else if std::thread::Builder::new().name("esi".into()).spawn(job).is_err() {
                 // no thread to be had: say so, and try again later
+                self.out.fetch_sub(1, Ordering::SeqCst);
                 let mut m = lock(map);
                 let e = m.entry(key).or_default();
                 e.busy = false;
@@ -168,7 +200,14 @@ impl Feed {
     pub fn next_due(&self) -> Option<u64> {
         let books = lock(&self.books);
         let histories = lock(&self.histories);
-        books.values().filter_map(|e| due_at(e, |b| b.expires)).chain(histories.values().filter_map(|e| due_at(e, |h| h.expires))).min()
+        let (prices, systems) = (lock(&self.prices), lock(&self.systems));
+        books
+            .values()
+            .filter_map(|e| due_at(e, |b| b.expires))
+            .chain(histories.values().filter_map(|e| due_at(e, |h| h.expires)))
+            .chain(prices.values().filter_map(|e| due_at(e, |p| p.expires)))
+            .chain(systems.values().filter_map(|e| due_at(e, |s| s.expires)))
+            .min()
     }
 
     /// ESI asked to be left alone until then
@@ -313,5 +352,78 @@ mod tests {
         let g = got.expect("the answer landed");
         assert!(!g.busy && g.error.is_none());
         assert_eq!(hits.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_prices_and_the_indices_are_one_answer_each_for_the_whole_game() {
+        let (f, hits, _) = feed(
+            Box::new(|n| {
+                let body =
+                    if n == 1 { r#"[{"type_id":34,"adjusted_price":5.5,"average_price":6.0}]"# } else { r#"[{"solar_system_id":30000142,"cost_indices":[]}]"# };
+                Ok(Reply { status: 200, body: body.into(), expires: Some(T0 + 3600), ..Reply::default() })
+            }),
+            true,
+        );
+        assert_eq!(f.prices().data.unwrap().rows[0].adjusted, Some(5.5));
+        assert_eq!(f.systems().data.unwrap().systems[0].system_id, 30000142);
+        f.prices();
+        f.systems();
+        let urls = hits.lock().unwrap().clone();
+        assert_eq!(urls.len(), 2, "each asked once");
+        assert!(urls[0].ends_with("/markets/prices/") && urls[1].ends_with("/industry/systems/"));
+        assert_eq!(f.next_due(), Some(T0 + 3600));
+    }
+
+    /// a transport that is slow and counts how many requests are inside it at once
+    struct Slow {
+        now: Arc<AtomicU64>,
+        inside: Arc<AtomicUsize>,
+        most: Arc<AtomicUsize>,
+    }
+
+    impl Transport for Slow {
+        fn get(&self, _url: &str, _etag: Option<&str>) -> Result<Reply, String> {
+            let n = self.inside.fetch_add(1, Ordering::SeqCst) + 1;
+            self.most.fetch_max(n, Ordering::SeqCst);
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            self.inside.fetch_sub(1, Ordering::SeqCst);
+            Ok(Reply { status: 200, body: ROW.into(), expires: Some(self.now.load(Ordering::SeqCst) + 300), ..Reply::default() })
+        }
+    }
+
+    #[test]
+    fn no_more_than_six_requests_are_out_at_once_and_the_rest_wait_their_turn() {
+        let (inside, most, now) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)), Arc::new(AtomicU64::new(T0)));
+        let esi = Arc::new(Esi::new(
+            "http://stand-in/latest",
+            Box::new(Slow { now: now.clone(), inside: inside.clone(), most: most.clone() }),
+            Box::new({
+                let n = now.clone();
+                move || n.load(Ordering::SeqCst)
+            }),
+        ));
+        let f = Feed::new(
+            esi,
+            {
+                let n = now.clone();
+                move || n.load(Ordering::SeqCst)
+            },
+            egui::Context::default(),
+        );
+        let types: Vec<u32> = (100..120).collect();
+        let first: Vec<_> = types.iter().map(|t| f.book(10000002, *t)).collect();
+        assert_eq!(first.iter().filter(|g| g.busy).count(), 6, "six went out");
+        assert!(first[6..].iter().all(|g| !g.busy && g.data.is_none() && g.error.is_none()), "the rest are waiting, not failed");
+        // the window asks again every frame; the ones that finished make room
+        let mut done = 0;
+        for _ in 0..400 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            done = types.iter().filter(|t| f.book(10000002, **t).data.is_some()).count();
+            if done == types.len() {
+                break;
+            }
+        }
+        assert_eq!(done, types.len(), "every one was answered in the end");
+        assert!(most.load(Ordering::SeqCst) <= OUT, "at most {OUT} at once, saw {}", most.load(Ordering::SeqCst));
     }
 }

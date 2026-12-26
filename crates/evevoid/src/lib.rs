@@ -5,6 +5,7 @@ pub mod app;
 pub mod cli;
 pub mod desk;
 pub mod home;
+pub mod industry;
 pub mod xcyos;
 
 pub use app::{App, View, view_of};

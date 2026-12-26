@@ -228,6 +228,26 @@ impl Sde {
         self.systems.get(&id)
     }
 
+    /// a solar system by what was typed: the name itself in any case, else the shortest name that starts with it (the lower id on a tie).
+    /// Two letters at least, as a search by name is.
+    pub fn find_system(&self, q: &str) -> Option<&System> {
+        let q = js_trim(q).to_uppercase();
+        if q.encode_utf16().count() < 2 {
+            return None;
+        }
+        let mut best: Option<&System> = None;
+        for s in self.systems.values() {
+            let n = s.name.to_uppercase();
+            if n == q {
+                return Some(s);
+            }
+            if n.starts_with(&q) && best.is_none_or(|b| (s.name.len(), s.id) < (b.name.len(), b.id)) {
+                best = Some(s);
+            }
+        }
+        best
+    }
+
     pub fn station(&self, id: u32) -> Option<&Station> {
         self.stations.get(&id)
     }
@@ -285,6 +305,19 @@ mod tests {
     fn tiny() -> Sde {
         let text = "#types\tid\tname\tgroup\tmarket group\tvolume\n\t1\t😀 Smile\t1\t1\t0.5\n\t2\tTritanium\t1\t1\t\n#regions\tid\tname\n\t10\tR\n";
         Sde::parse(Box::leak(text.to_string().into_boxed_str())).unwrap()
+    }
+
+    #[test]
+    fn a_system_is_found_by_its_name_or_by_how_it_starts() {
+        let sde = Sde::get();
+        let id = |q: &str| sde.find_system(q).map(|s| s.id);
+        assert_eq!(id("Jita"), Some(30000142));
+        assert_eq!(id("  jita "), Some(30000142), "any case, trimmed");
+        assert_eq!(id("jit"), Some(30000142), "the start of a name");
+        assert_eq!(id("Amarr"), Some(30002187));
+        assert_eq!(id("j"), None, "one letter is too few");
+        assert_eq!(id("Zzzqx"), None);
+        assert_eq!(id(""), None);
     }
 
     #[test]

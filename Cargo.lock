@@ -1077,6 +1077,7 @@ dependencies = [
  "evo-core",
  "evo-esi",
  "evo-hooks",
+ "evo-industry",
  "evo-market",
  "evo-sde",
  "evo-theme",
