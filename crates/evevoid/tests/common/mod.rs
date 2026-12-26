@@ -43,6 +43,10 @@ impl Transport for Sample {
             None => not_found("Type not found"),
         }
     }
+
+    fn post(&self, _url: &str, _body: &str) -> Result<Reply, String> {
+        Err("this stand-in takes no POST".into())
+    }
 }
 
 /// the five hubs' books of Tritanium, Pyerite, Mexallon, Isogen and Nocxium, and Jita's history of each
@@ -56,6 +60,10 @@ struct Down;
 
 impl Transport for Down {
     fn get(&self, _url: &str, _etag: Option<&str>) -> Result<Reply, String> {
+        Err("connection refused (a stand-in that is down)".into())
+    }
+
+    fn post(&self, _url: &str, _body: &str) -> Result<Reply, String> {
         Err("connection refused (a stand-in that is down)".into())
     }
 }
@@ -180,6 +188,10 @@ impl Transport for Made {
             other => Err(format!("no route {other}")),
         }
     }
+
+    fn post(&self, _url: &str, _body: &str) -> Result<Reply, String> {
+        Err("this stand-in takes no POST".into())
+    }
 }
 
 fn made(prices: bool, systems: bool) -> Feed {
@@ -196,3 +208,164 @@ pub fn industry_feed() -> Feed {
 pub fn industry_feed_without_lists() -> Feed {
     made(false, false)
 }
+
+// ---- the intel desk's stand-in ---------------------------------------------------------------------------------------------------------
+//
+// A world of invented pilots: any name is a pilot (unless it says it is nobody), with an id, a corporation, mostly an alliance and mostly a
+// security status, all made from the name. The corporations and alliances are invented too. Nothing here is anyone in the game.
+
+const CORPS: [(u64, &str); 9] = [
+    (98_000_001, "Lantern Works"),
+    (98_000_002, "Ash Meridian"),
+    (98_000_003, "Quiet Harbour Syndicate"),
+    (98_000_004, "Verdant Cartel"),
+    (98_000_005, "Nine Lamps"),
+    (98_000_006, "Salt and Cinder"),
+    (98_000_007, "Kestrel Freight Co"),
+    (98_000_008, "Low Tide Collective"),
+    (98_000_009, "Brass Orchard"),
+];
+
+const ALLIANCES: [(u64, &str); 3] = [(99_000_001, "Lantern Accord"), (99_000_002, "Meridian League"), (99_000_003, "Open Ledger")];
+
+fn hash_of(name: &str) -> u64 {
+    name.bytes().fold(0x1234_5678_9abc_def0, |h, b| mix(h ^ u64::from(b)))
+}
+
+fn pilot_id(name: &str) -> u64 {
+    90_000_000 + hash_of(name) % 9_000_000
+}
+
+/// the corporation of a pilot, from the pilot's number
+fn corp_of(id: u64) -> (u64, &'static str) {
+    CORPS[(mix(id) % 9) as usize]
+}
+
+/// the alliance of a corporation: the first five corporations are in one of three, the rest are on their own
+fn alliance_of(corp: u64) -> Option<(u64, &'static str)> {
+    let k = (corp - 98_000_001) as usize;
+    (k < 5).then(|| ALLIANCES[k % 3])
+}
+
+fn sheet_sec(id: u64) -> Option<f64> {
+    let h = mix(id ^ 0x55);
+    (!h.is_multiple_of(11)).then(|| ((h >> 16) % 1600) as f64 / 100.0 - 10.0)
+}
+
+/// which of the intel stand-in's routes fail
+#[derive(Clone, Copy, Default)]
+pub struct IntelFails {
+    pub names: bool,
+    pub affiliation: bool,
+    pub sheets: bool,
+    pub orgs: bool,
+}
+
+struct Pilots {
+    fails: IntelFails,
+}
+
+impl Pilots {
+    fn gone(text: &str) -> Result<Reply, String> {
+        Ok(Reply { status: 404, body: format!(r#"{{"error":"{text}"}}"#), ..Reply::default() })
+    }
+
+    fn ok(body: String) -> Result<Reply, String> {
+        Ok(Reply { status: 200, expires: Some(NOW + 3600), body, ..Reply::default() })
+    }
+}
+
+impl Transport for Pilots {
+    fn get(&self, url: &str, _etag: Option<&str>) -> Result<Reply, String> {
+        let path = url.split("/latest").nth(1).ok_or("not an ESI route")?;
+        let route = path.split_once('?').map_or(path, |(r, _)| r).trim_matches('/');
+        let id: u64 = route.strip_prefix("characters/").and_then(|r| r.trim_end_matches('/').parse().ok()).ok_or_else(|| format!("no route {route}"))?;
+        if self.fails.sheets {
+            return Err("connection refused (a stand-in that is down)".into());
+        }
+        let sec = sheet_sec(id).map_or(String::new(), |s| format!(r#","security_status":{s}"#));
+        Pilots::ok(format!(r#"{{"name":"sample","corporation_id":{}{sec}}}"#, corp_of(id).0))
+    }
+
+    fn post(&self, url: &str, body: &str) -> Result<Reply, String> {
+        let path = url.split("/latest").nth(1).ok_or("not an ESI route")?;
+        let route = path.split_once('?').map_or(path, |(r, _)| r).trim_matches('/');
+        let v: serde_json::Value = serde_json::from_str(body).map_err(|e| format!("bad body: {e}"))?;
+        let list = v.as_array().ok_or("not a list")?;
+        match route {
+            "universe/ids" => {
+                if self.fails.names {
+                    return Err("connection refused (a stand-in that is down)".into());
+                }
+                let found: Vec<String> = list
+                    .iter()
+                    .filter_map(|n| n.as_str())
+                    .filter(|n| !n.contains("Nobody"))
+                    .map(|n| format!(r#"{{"id":{},"name":"{n}"}}"#, pilot_id(n)))
+                    .collect();
+                Pilots::ok(if found.is_empty() { "{}".into() } else { format!(r#"{{"characters":[{}]}}"#, found.join(",")) })
+            }
+            "characters/affiliation" => {
+                if self.fails.affiliation {
+                    return Err("connection refused (a stand-in that is down)".into());
+                }
+                let rows: Vec<String> = list
+                    .iter()
+                    .filter_map(serde_json::Value::as_u64)
+                    .map(|id| {
+                        let (corp, _) = corp_of(id);
+                        let ally = alliance_of(corp).map_or(String::new(), |(a, _)| format!(r#","alliance_id":{a}"#));
+                        format!(r#"{{"character_id":{id},"corporation_id":{corp}{ally}}}"#)
+                    })
+                    .collect();
+                Pilots::ok(format!("[{}]", rows.join(",")))
+            }
+            "universe/names" => {
+                if self.fails.orgs {
+                    return Err("connection refused (a stand-in that is down)".into());
+                }
+                let mut rows = Vec::new();
+                for id in list.iter().filter_map(serde_json::Value::as_u64) {
+                    if let Some((_, n)) = CORPS.iter().find(|(c, _)| *c == id) {
+                        rows.push(format!(r#"{{"category":"corporation","id":{id},"name":"{n}"}}"#));
+                    } else if let Some((_, n)) = ALLIANCES.iter().find(|(a, _)| *a == id) {
+                        rows.push(format!(r#"{{"category":"alliance","id":{id},"name":"{n}"}}"#));
+                    } else {
+                        return Pilots::gone("Invalid IDs");
+                    }
+                }
+                Pilots::ok(format!("[{}]", rows.join(",")))
+            }
+            other => Err(format!("no route {other}")),
+        }
+    }
+}
+
+/// a world of invented pilots, every route answering
+pub fn intel_feed() -> Feed {
+    intel_feed_failing(IntelFails::default())
+}
+
+/// the same, with the routes named failing
+pub fn intel_feed_failing(fails: IntelFails) -> Feed {
+    let esi = Esi::new("http://sample/latest", Box::new(Pilots { fails }), Box::new(|| NOW));
+    Feed::inline(Arc::new(esi), || NOW)
+}
+
+/// the invented world's routes, to put behind something of a test's own
+pub fn pilots_transport() -> Box<dyn Transport> {
+    Box::new(Pilots { fails: IntelFails::default() })
+}
+
+/// what a local list copied from the game looks like: one pilot to a line, some not found (a name that says it is nobody)
+pub fn local_paste(n: usize) -> String {
+    const FIRST: [&str; 12] = ["Aldous", "Brenna", "Calder", "Delphine", "Evander", "Farrah", "Gideon", "Halcyon", "Isolde", "Jarrow", "Kestrel", "Lysander"];
+    const LAST: [&str; 9] = ["Vane", "Orrin", "Thale", "Marsh", "Quill", "Rooke", "Sable", "Wren", "Ashby"];
+    (0..n).map(|i| format!("{} {}", FIRST[i % FIRST.len()], LAST[(i * 7 + i / 12) % LAST.len()])).collect::<Vec<_>>().join("\n")
+}
+
+/// a directional scan as the game copies it: name, type and distance, with tabs between
+pub const DSCAN_PASTE: &str = "Wren's Rifter\tRifter\t4.2 AU\nSable Court\tCatalyst\t1.9 AU\nQuill\tDrake\t12.8 AU\nAshby Prime\tAstero\t980 km\nMarsh Light\tCatalyst\t3,400 km\nWreck\tRifter Wreck\t45 km\nThale's Hauler\tBustard\t22.1 AU\nVane Station\tCaldari Navy Logistics Station\t0.5 AU\nRooke\tDrake\t7.7 AU\nOrrin Flight\tCatalyst\t2.4 AU\nSable Two\tRifter\t18.0 AU\nDrone\tHammerhead I\t5 km";
+
+/// a probe scan
+pub const SIGS_PASTE: &str = "KQT-481\tCosmic Signature\tGas Site\t12.5%\nBHN-209\tCosmic Signature\tCombat Site\t100.0%\nVLD-775\tCosmic Signature\tData Site\t45.2%\nPAZ-014\tCosmic Signature\tRelic Site\t0.0%\nXEW-366\tCosmic Signature\tWormhole\t\nRTM-902\tCosmic Signature\tCombat Site\t87.5%";

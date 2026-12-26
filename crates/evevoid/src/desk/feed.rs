@@ -196,6 +196,28 @@ impl Feed {
         Got { data: e.data.clone(), error: e.error.as_ref().map(|(s, _)| s.clone()), busy: e.busy }
     }
 
+    /// work that a person asked for and the feed does not keep (a roster of pasted pilots takes four kinds of request, one after the
+    /// other): `job` gets the shared ESI, so the limit and the back-off hold for it too, and a way to wake the window as it goes. It runs on
+    /// a thread of its own, or right here in a picture or a test. Fails, saying so, when there is no thread to be had.
+    pub fn run(&self, job: impl FnOnce(&Esi, &(dyn Fn() + Sync)) + Send + 'static) -> Result<(), String> {
+        let (esi, wake) = (self.esi.clone(), self.wake.clone());
+        let work = move || {
+            let poke = || {
+                if let Some(ctx) = &wake {
+                    ctx.request_repaint();
+                }
+            };
+            job(&esi, &poke);
+            poke();
+        };
+        if self.inline {
+            work();
+            Ok(())
+        } else {
+            std::thread::Builder::new().name("esi-job".into()).spawn(work).map(|_| ()).map_err(|e| format!("no thread to ask ESI on: {e}"))
+        }
+    }
+
     /// the soonest moment something here wants asking again (seconds since the epoch), so that the window can sleep until then
     pub fn next_due(&self) -> Option<u64> {
         let books = lock(&self.books);
@@ -237,6 +259,10 @@ mod tests {
                 h.len()
             };
             (self.script)(n)
+        }
+
+        fn post(&self, _url: &str, _body: &str) -> Result<Reply, String> {
+            Err("this stand-in does not take a POST".into())
         }
     }
 
@@ -389,6 +415,10 @@ mod tests {
             self.inside.fetch_sub(1, Ordering::SeqCst);
             Ok(Reply { status: 200, body: ROW.into(), expires: Some(self.now.load(Ordering::SeqCst) + 300), ..Reply::default() })
         }
+
+        fn post(&self, _url: &str, _body: &str) -> Result<Reply, String> {
+            Err("this stand-in does not take a POST".into())
+        }
     }
 
     #[test]
@@ -425,5 +455,25 @@ mod tests {
         }
         assert_eq!(done, types.len(), "every one was answered in the end");
         assert!(most.load(Ordering::SeqCst) <= OUT, "at most {OUT} at once, saw {}", most.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn a_job_runs_on_the_shared_esi_inline_or_on_a_thread_and_wakes_the_window() {
+        let (f, hits, _) = feed(Box::new(|_| ok(T0 + 300)), true);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let s2 = seen.clone();
+        f.run(move |esi, poke| {
+            s2.lock().unwrap().push(esi.market_book(10000002, 34).map(|b| b.orders.len()).unwrap_or(0));
+            poke();
+        })
+        .unwrap();
+        assert_eq!(*seen.lock().unwrap(), [1], "inline: done before run() returned");
+        f.book(10000002, 34);
+        assert_eq!(hits.lock().unwrap().len(), 1, "the job's book went through the same cache as the feed's");
+
+        let (f, _, _) = feed(Box::new(|_| ok(T0 + 300)), false);
+        let (tx, rx) = std::sync::mpsc::channel();
+        f.run(move |esi, _| tx.send(esi.market_book(10000002, 34).map(|b| b.orders.len()).ok()).unwrap()).unwrap();
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap(), Some(1), "on a thread, and it answered");
     }
 }

@@ -36,6 +36,12 @@ impl Transport for Watched {
         self.log.lock().unwrap().push((url.to_string(), if_none_match.map(str::to_string), reply.status));
         Ok(reply)
     }
+
+    fn post(&self, url: &str, body: &str) -> Result<Reply, String> {
+        let reply = self.inner.post(url, body)?;
+        self.log.lock().unwrap().push((format!("POST {url} {body}"), None, reply.status));
+        Ok(reply)
+    }
 }
 
 /// a client on the real ESI and a clock that can be pushed forward
@@ -135,4 +141,42 @@ fn the_published_prices_and_cost_indices_read_whole() {
     assert!(m > 0.0 && m < 1.0, "an index is a fraction: {m}");
     assert!(systems.systems.iter().any(|s| s.index("reaction").is_some()), "some system has a reaction index");
     eprintln!("{} types priced, {} systems indexed, Jita manufacturing {m}", prices.rows.len(), systems.systems.len());
+}
+
+/// the head of the Caldari Navy's agents, an NPC: a stable stand-in for a pilot, so that no player is named here
+const NAVY_AGENT: u64 = 3_004_069;
+const CALDARI_NAVY: u64 = 1_000_035;
+
+#[test]
+#[ignore = "needs the live ESI"]
+fn a_roster_resolves_from_names_to_who_flies_with_whom() {
+    let (esi, watched, _) = live();
+    let names: Vec<String> = ["Mininela Erinen", "Caldari Navy", "Nobody By This Name At All 7", "Jita"].map(String::from).to_vec();
+    let ids = esi.universe_ids(&names).expect("/universe/ids/");
+    let all: Vec<&str> = ids.kinds.iter().flat_map(|(_, v)| v.iter().map(|n| n.name.as_str())).collect();
+    assert!(!all.iter().any(|n| n.starts_with("Nobody")), "a name that is nothing is in no list: {ids:?}");
+    assert!(ids.kind("corporations").iter().any(|c| c.id == CALDARI_NAVY), "{ids:?}");
+    assert!(ids.kind("systems").iter().any(|s| s.id == u64::from(JITA) && s.name == "Jita"), "{ids:?}");
+    // an NPC is an agent to ESI, not a character (which is why a local list of NPCs resolves to nothing)
+    assert!(ids.kind("agents").iter().any(|a| a.id == NAVY_AGENT && a.name == "Mininela Erinen"), "{ids:?}");
+    assert!(ids.kind("characters").is_empty());
+
+    let aff = esi.affiliations(&[NAVY_AGENT]).expect("/characters/affiliation/");
+    assert_eq!((aff.len(), aff[0].character_id, aff[0].corporation_id), (1, NAVY_AGENT, CALDARI_NAVY));
+    assert_eq!(aff[0].alliance_id, None);
+
+    let named = esi.names(&[CALDARI_NAVY, NAVY_AGENT]).expect("/universe/names/");
+    assert!(named.iter().any(|n| n.id == CALDARI_NAVY && n.category == "corporation" && n.name == "Caldari Navy"), "{named:?}");
+
+    let sheet = esi.character(NAVY_AGENT).expect("/characters/{id}/");
+    assert_eq!((sheet.name.as_str(), sheet.corporation_id), ("Mininela Erinen", CALDARI_NAVY));
+    assert!(sheet.security_status.is_none_or(|s| (-10.0..=10.0).contains(&s)));
+
+    // ask again: nothing more goes out
+    let before = watched.log.lock().unwrap().len();
+    esi.universe_ids(&names).unwrap();
+    esi.affiliations(&[NAVY_AGENT]).unwrap();
+    esi.character(NAVY_AGENT).unwrap();
+    assert_eq!(watched.log.lock().unwrap().len(), before, "the second round was kept");
+    eprintln!("roster routes read: {} kinds of name, security status {:?}", ids.kinds.len(), sheet.security_status);
 }

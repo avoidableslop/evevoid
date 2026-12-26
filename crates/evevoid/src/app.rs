@@ -18,6 +18,7 @@ use evo_xcy::{Source, Store, Watcher};
 use crate::desk::{Desk, feed::Feed};
 use crate::home::Go;
 use crate::industry;
+use crate::intel;
 use crate::xcyos::{self, Act, Hooks};
 
 const PAGE_MAX: f32 = 1240.0;
@@ -94,6 +95,7 @@ pub struct App {
     feed: Option<Feed>,
     desk: Desk,
     industry: industry::Desk,
+    intel: intel::Desk,
 }
 
 impl App {
@@ -134,6 +136,7 @@ impl App {
             feed: opts.market,
             desk: Desk::new(),
             industry: industry::Desk::new(),
+            intel: intel::Desk::new(),
         };
         if let Some(b) = opts.background {
             app.store.background = b;
@@ -191,6 +194,16 @@ impl App {
     /// the industry desk (for tests)
     pub fn industry(&self) -> &industry::Desk {
         &self.industry
+    }
+
+    /// the intel desk (for tests)
+    pub fn intel(&self) -> &intel::Desk {
+        &self.intel
+    }
+
+    /// the intel desk, to put a paste in its box (for tests)
+    pub fn intel_mut(&mut self) -> &mut intel::Desk {
+        &mut self.intel
     }
 
     pub fn view(&self) -> &View {
@@ -350,6 +363,10 @@ impl App {
                 if let Some(next) = self.industry.show(ui, &feed, &arg, self.clock.is_none()) {
                     self.view = View::Module(m, next);
                 }
+            }
+            View::Module(m, arg) if m.code == "INTEL" => {
+                let feed = self.feed.get_or_insert_with(|| Feed::live(ui.ctx().clone())).clone();
+                self.intel.show(ui, &feed, &arg);
             }
             View::Module(m, arg) => crate::home::module_page(ui, m, &arg),
             View::Look => self.look_page(ui),

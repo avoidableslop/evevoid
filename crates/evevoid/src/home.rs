@@ -15,7 +15,7 @@ use evo_ui::widgets::{self, Head, galley, head, spaced, text, text_mid, text_rig
 use evo_ui::{Cv, Skin};
 
 /// the modules that are drawn natively; every other card says it lives on the web for now
-pub const NATIVE: &[&str] = &["MKT", "IND"];
+pub const NATIVE: &[&str] = &["MKT", "IND", "INTEL"];
 
 /// what the home screen asks the app to do
 #[derive(Clone, Copy)]

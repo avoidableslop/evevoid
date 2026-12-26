@@ -436,6 +436,40 @@ pub fn field(ui: &mut Ui, id: Id, text_: &mut String, hint: &str, width: f32) ->
     resp
 }
 
+/// a box for text of many lines, `height` tall, that scrolls when the text outgrows it; returns the text edit's response
+pub fn area(ui: &mut Ui, id: Id, text_: &mut String, hint: &str, height: f32) -> Response {
+    let sk = Skin::get(ui.ctx());
+    let t = sk.look.theme;
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    let inner = rect.shrink2(vec2(10.0, 8.0));
+    let bg = ui.painter().add(Shape::Noop);
+    let resp = ui
+        .scope_builder(UiBuilder::new().max_rect(inner), |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt(id.with("scroll"))
+                .auto_shrink(false)
+                .show(ui, |ui| {
+                    ui.add(
+                        TextEdit::multiline(text_)
+                            .id(id)
+                            .frame(Frame::NONE)
+                            .font(sk.faces.body.clone())
+                            .text_color(col(t.text))
+                            .hint_text(egui::RichText::new(hint).color(col(t.text_faint)).font(sk.faces.body.clone()))
+                            .desired_width(inner.width())
+                            .min_size(inner.size())
+                            .margin(Margin::ZERO),
+                    )
+                })
+                .inner
+        })
+        .inner;
+    let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
+    cv.pxbox(rect, &BoxStyle::new(t.code_bg, if resp.has_focus() { t.red } else { t.border }));
+    ui.painter().set(bg, cv.finish());
+    resp
+}
+
 /// `[CODE]`: a short mark in the colour given
 pub fn chip(ui: &mut Ui, text_: &str, c: C) -> Response {
     let sk = Skin::get(ui.ctx());

@@ -2,7 +2,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::model::{HistoryDay, MarketOrder, PriceRow, SystemIndices, parse_history, parse_industry_systems, parse_orders, parse_prices};
+use crate::model::{
+    Affiliation, Character, HistoryDay, Ids, MarketOrder, Named, PriceRow, SystemIndices, parse_affiliations, parse_character, parse_history,
+    parse_industry_systems, parse_names, parse_orders, parse_prices, parse_universe_ids,
+};
 
 /// who is asking: the app and its page, nothing about the person using it
 pub const USER_AGENT: &str = concat!("evevoid/", env!("CARGO_PKG_VERSION"), " (+https://github.com/avoidableslop/evevoid)");
@@ -17,6 +20,14 @@ const MIN_TTL: u64 = 5;
 /// when the error limit left is this low, ESI is left alone until its window has passed
 const LIMIT_FLOOR: u32 = 20;
 const CACHE_ENTRIES: usize = 256;
+/// what ESI takes in one call of each bulk route
+pub const MAX_NAMES: usize = 500;
+pub const MAX_IDS: usize = 1000;
+/// how long an answer of each bulk route is kept (they carry no `Expires`): a name stays what it is for an hour, who flies with whom for
+/// five minutes, what an id is called for a day, as eve's own server reads them
+const TTL_IDS: u64 = 3600;
+const TTL_AFFILIATION: u64 = 300;
+const TTL_NAMES: u64 = 86400;
 
 /// what came back, with the headers that matter already read
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -37,6 +48,8 @@ pub struct Reply {
 /// the one place a socket is used; the tests put a stand-in behind it
 pub trait Transport: Send + Sync {
     fn get(&self, url: &str, if_none_match: Option<&str>) -> Result<Reply, String>;
+    /// a POST with a JSON body (the bulk name and affiliation routes)
+    fn post(&self, url: &str, body: &str) -> Result<Reply, String>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -170,23 +183,13 @@ impl Esi {
         };
         let reply = self.transport.get(&url, etag.as_deref()).map_err(Error::Transport)?;
         let now = (self.clock)();
-        if let Some(left) = reply.error_limit_remain.filter(|l| *l < LIMIT_FLOOR) {
-            let _ = left;
-            self.block(now + reply.error_limit_reset.unwrap_or(DEFAULT_TTL));
-        }
+        self.note_limit(&reply, now);
         let ttl_end = |r: &Reply| r.expires.unwrap_or(now + DEFAULT_TTL).max(now + MIN_TTL);
         match reply.status {
             200 => {
                 check(&reply.body)?;
                 let expires = ttl_end(&reply);
-                let mut s = self.state();
-                if s.cache.len() >= CACHE_ENTRIES
-                    && !s.cache.contains_key(&url)
-                    && let Some(oldest) = s.cache.iter().min_by_key(|(_, c)| c.expires).map(|(k, _)| k.clone())
-                {
-                    s.cache.remove(&oldest);
-                }
-                s.cache.insert(url, Cached { etag: reply.etag, expires, fetched: now, body: reply.body.clone() });
+                self.keep(url, Cached { etag: reply.etag, expires, fetched: now, body: reply.body.clone() });
                 Ok((reply.body, now, expires))
             }
             304 => {
@@ -197,13 +200,102 @@ impl Esi {
                 c.expires = ttl_end(&reply);
                 Ok((c.body.clone(), c.fetched, c.expires))
             }
-            420 | 429 => {
-                let wait = if reply.status == 429 { reply.retry_after } else { reply.error_limit_reset }.unwrap_or(DEFAULT_TTL);
-                self.block(now + wait.max(1));
-                Err(Error::Blocked { until: now + wait.max(1) })
-            }
+            420 | 429 => Err(self.rate_limited(&reply, now)),
             code => Err(Error::Status { code, path: path.to_string(), text: reply.body.chars().take(200).collect() }),
         }
+    }
+
+    /// when the error limit left is nearly spent, nothing more is asked until its window has passed
+    fn note_limit(&self, reply: &Reply, now: u64) {
+        if reply.error_limit_remain.is_some_and(|l| l < LIMIT_FLOOR) {
+            self.block(now + reply.error_limit_reset.unwrap_or(DEFAULT_TTL));
+        }
+    }
+
+    /// a 420 or a 429: nothing is asked until the time ESI names
+    fn rate_limited(&self, reply: &Reply, now: u64) -> Error {
+        let wait = if reply.status == 429 { reply.retry_after } else { reply.error_limit_reset }.unwrap_or(DEFAULT_TTL);
+        self.block(now + wait.max(1));
+        Error::Blocked { until: now + wait.max(1) }
+    }
+
+    /// put an answer in the cache, making room by dropping the one that goes stale first
+    fn keep(&self, key: String, entry: Cached) {
+        let mut s = self.state();
+        if s.cache.len() >= CACHE_ENTRIES
+            && !s.cache.contains_key(&key)
+            && let Some(oldest) = s.cache.iter().min_by_key(|(_, c)| c.expires).map(|(k, _)| k.clone())
+        {
+            s.cache.remove(&oldest);
+        }
+        s.cache.insert(key, entry);
+    }
+
+    /// the text of one POST route: the same body is not sent twice within `ttl` (these routes send no `Expires`), and the rules of the
+    /// road are the same as for a GET
+    fn post_text(&self, path: &str, body: &str, ttl: u64, check: impl Fn(&str) -> Result<(), Error>) -> Result<String, Error> {
+        let url = format!("{}{path}", self.base);
+        let key = format!("POST {url}\n{body}");
+        let now = (self.clock)();
+        {
+            let s = self.state();
+            if let Some(c) = s.cache.get(&key)
+                && now < c.expires
+            {
+                return Ok(c.body.clone());
+            }
+            if now < s.blocked_until {
+                return Err(Error::Blocked { until: s.blocked_until });
+            }
+        }
+        let reply = self.transport.post(&url, body).map_err(Error::Transport)?;
+        let now = (self.clock)();
+        self.note_limit(&reply, now);
+        match reply.status {
+            200 => {
+                check(&reply.body)?;
+                self.keep(key, Cached { etag: None, expires: now + ttl, fetched: now, body: reply.body.clone() });
+                Ok(reply.body)
+            }
+            420 | 429 => Err(self.rate_limited(&reply, now)),
+            code => Err(Error::Status { code, path: path.to_string(), text: reply.body.chars().take(200).collect() }),
+        }
+    }
+
+    /// `POST /universe/ids/`: what each name is (a pilot, a corporation, an alliance, a system...); a name that is nothing is left out
+    pub fn universe_ids(&self, names: &[String]) -> Result<Ids, Error> {
+        if names.len() > MAX_NAMES {
+            return Err(Error::Shape(format!("{} names in one call, ESI takes {MAX_NAMES}", names.len())));
+        }
+        let body = json_array(names.iter().map(|n| serde_json::Value::String(n.clone())));
+        let text = self.post_text("/universe/ids/", &body, TTL_IDS, |b| parse_universe_ids(b).map(drop))?;
+        parse_universe_ids(&text)
+    }
+
+    /// `POST /characters/affiliation/`: the corporation, alliance and faction of each pilot, in one call
+    pub fn affiliations(&self, ids: &[u64]) -> Result<Vec<Affiliation>, Error> {
+        if ids.len() > MAX_IDS {
+            return Err(Error::Shape(format!("{} ids in one call, ESI takes {MAX_IDS}", ids.len())));
+        }
+        let body = json_array(ids.iter().map(|i| serde_json::Value::from(*i)));
+        let text = self.post_text("/characters/affiliation/", &body, TTL_AFFILIATION, |b| parse_affiliations(b).map(drop))?;
+        parse_affiliations(&text)
+    }
+
+    /// `POST /universe/names/`: what each id is called, and what it is. ESI answers 404 to the whole call if one id is nothing.
+    pub fn names(&self, ids: &[u64]) -> Result<Vec<Named>, Error> {
+        if ids.len() > MAX_IDS {
+            return Err(Error::Shape(format!("{} ids in one call, ESI takes {MAX_IDS}", ids.len())));
+        }
+        let body = json_array(ids.iter().map(|i| serde_json::Value::from(*i)));
+        let text = self.post_text("/universe/names/", &body, TTL_NAMES, |b| parse_names(b).map(drop))?;
+        parse_names(&text)
+    }
+
+    /// `GET /characters/{id}/`: the public sheet of a pilot, with its security status
+    pub fn character(&self, id: u64) -> Result<Character, Error> {
+        let (body, ..) = self.text(&format!("/characters/{id}/"), |b| parse_character(b).map(drop))?;
+        parse_character(&body)
     }
 
     /// Eve's `getMarketBook`: pages until a short one, each order once, ten pages at most; a 404 past the first page is the end of the book.
@@ -260,4 +352,9 @@ impl Esi {
         };
         Ok(History { region_id, type_id, days: parse_history(&body)?, fetched, expires })
     }
+}
+
+/// a JSON array of the values, written compactly
+fn json_array(values: impl Iterator<Item = serde_json::Value>) -> String {
+    serde_json::Value::Array(values.collect()).to_string()
 }

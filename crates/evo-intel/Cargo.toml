@@ -1,0 +1,16 @@
+[package]
+name = "evo-intel"
+description = "The parsers of eve.xcy.cx's intel page in Rust: pasted local lists, directional scans and signature chains; pure, no window, no file, no network"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

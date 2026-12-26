@@ -1,4 +1,4 @@
-//! The public market of ESI, read the way CCP asks and the way eve.xcy.cx reads it (`src/server/esi/public.ts`): a book is walked page
+//! The public side of ESI (the market, the industry costs, the names of pilots), read the way CCP asks and the way eve.xcy.cx reads it (`src/server/esi/public.ts`): a book is walked page
 //! by page until a short one, deduplicated by order id (orders move between pages while it is read), a 404 past the first page is the
 //! end, any other failure is a failure (a partial book must never pass for the whole), and at most ten pages are read, said so when the
 //! book was longer.
@@ -15,7 +15,10 @@ mod date;
 mod model;
 mod net;
 
-pub use client::{Book, Error, Esi, History, IndustrySystems, Prices, Reply, Transport, USER_AGENT};
+pub use client::{Book, Error, Esi, History, IndustrySystems, MAX_IDS, MAX_NAMES, Prices, Reply, Transport, USER_AGENT};
 pub use date::{http_date, parse_http_date};
-pub use model::{HistoryDay, MarketOrder, PriceRow, SystemIndices, parse_history, parse_industry_systems, parse_orders, parse_prices};
+pub use model::{
+    Affiliation, Character, HistoryDay, Ids, MarketOrder, Named, NamedId, PriceRow, SystemIndices, parse_affiliations, parse_character, parse_history,
+    parse_industry_systems, parse_names, parse_orders, parse_prices, parse_universe_ids,
+};
 pub use net::Ureq;

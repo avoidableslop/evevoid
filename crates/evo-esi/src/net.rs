@@ -34,23 +34,31 @@ fn header<'a>(r: &'a ureq::http::Response<ureq::Body>, name: &str) -> Option<&'a
     r.headers().get(name).and_then(|v| v.to_str().ok())
 }
 
+fn read(mut resp: ureq::http::Response<ureq::Body>) -> Result<Reply, String> {
+    let reply = Reply {
+        status: resp.status().as_u16(),
+        etag: header(&resp, "etag").map(str::to_string),
+        expires: header(&resp, "expires").and_then(parse_http_date),
+        retry_after: header(&resp, "retry-after").and_then(|v| v.trim().parse().ok()),
+        error_limit_remain: header(&resp, "x-esi-error-limit-remain").and_then(|v| v.trim().parse().ok()),
+        error_limit_reset: header(&resp, "x-esi-error-limit-reset").and_then(|v| v.trim().parse().ok()),
+        body: String::new(),
+    };
+    let body = resp.body_mut().read_to_string().map_err(|e| e.to_string())?;
+    Ok(Reply { body, ..reply })
+}
+
 impl Transport for Ureq {
     fn get(&self, url: &str, if_none_match: Option<&str>) -> Result<Reply, String> {
         let mut req = self.agent.get(url).header("Accept", "application/json");
         if let Some(e) = if_none_match {
             req = req.header("If-None-Match", e);
         }
-        let mut resp = req.call().map_err(|e| e.to_string())?;
-        let reply = Reply {
-            status: resp.status().as_u16(),
-            etag: header(&resp, "etag").map(str::to_string),
-            expires: header(&resp, "expires").and_then(parse_http_date),
-            retry_after: header(&resp, "retry-after").and_then(|v| v.trim().parse().ok()),
-            error_limit_remain: header(&resp, "x-esi-error-limit-remain").and_then(|v| v.trim().parse().ok()),
-            error_limit_reset: header(&resp, "x-esi-error-limit-reset").and_then(|v| v.trim().parse().ok()),
-            body: String::new(),
-        };
-        let body = resp.body_mut().read_to_string().map_err(|e| e.to_string())?;
-        Ok(Reply { body, ..reply })
+        read(req.call().map_err(|e| e.to_string())?)
+    }
+
+    fn post(&self, url: &str, body: &str) -> Result<Reply, String> {
+        let req = self.agent.post(url).header("Accept", "application/json").header("Content-Type", "application/json");
+        read(req.send(body).map_err(|e| e.to_string())?)
     }
 }

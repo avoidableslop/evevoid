@@ -790,13 +790,19 @@ fn architecture(root: &Path) -> String {
     node(&mut s, 400.0, rows[3], 250.0, 76.0, "evo-xcy", &["xdg paths · look files", "inotify, zero idle cost"], &l, 0);
     node(&mut s, 400.0, rows[4], 250.0, 76.0, "evo-hooks", &["launcher · bar · tray · cards", "one instance · links · IPC"], &l, 0);
     node(&mut s, 32.0, rows[5], 262.0, 76.0, "eve  format.ts + type-search", &["numbers, pooling, the search", "executed under node"], &l, 2);
-    node(&mut s, 400.0, rows[5], 250.0, 76.0, "evo-sde · esi · industry", &["game data · ESI · job maths", "cache · back-off · blueprints"], &l, 0);
+    node(&mut s, 400.0, rows[5], 250.0, 76.0, "evo-sde · esi · industry", &["game data · ESI · job maths", "blueprints · intel parsers"], &l, 0);
     node(&mut s, 750.0, rows[0], 220.0, 76.0, "evo-ui", &["whole-pixel canvas", "widgets in 3 styles"], &l, 0);
     node(&mut s, 1030.0, 170.0, 218.0, 240.0, "evevoid", &["window · command line", "home · look · modules", "xcyOS page · alerts", "wayland + vulkan"], &l, 1);
     // proofs under the crates
     s.mono(400.0, 666.0, &format!("{} theme cases · {} commands · {} paths", c.theme, c.commands, c.paths), t.text_dim, 12.0);
     s.mono(400.0, 686.0, &format!("{} market cases · {} number formats · {} type searches", c.market, c.format, c.search), t.text_dim, 12.0);
-    s.mono(400.0, 706.0, &format!("{} shell actions · {} pictures · {} ESI tests", c.shell_actions, c.pictures, c.esi_tests), t.text_dim, 12.0);
+    s.mono(
+        400.0,
+        706.0,
+        &format!("{} shell actions · {} pictures · {} ESI tests · {} intel pastes", c.shell_actions, c.pictures, c.esi_tests, c.intel_pastes),
+        t.text_dim,
+        12.0,
+    );
     s.mono(400.0, 730.0, "each one replayed on every gate", t.text_faint, 11.0);
     s.mono(400.0, 748.0, "the ESI client is tried on a stand-in, never the live API", t.text_faint, 11.0);
 
@@ -818,7 +824,7 @@ fn architecture(root: &Path) -> String {
     // the arrow from evevoid down to the compositor and the shell, and back: ipc, the bus
     s.line(1139.0, 410.0, 1139.0, 480.0, t.red, 1.4, "class=\"flow\" marker-end=\"url(#ar)\"");
     node(&mut s, 1030.0, 480.0, 218.0, 78.0, "xcywm + xcysh", &["compositor · shell", "ipc socket · session bus"], &l, 2);
-    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry, market and industry maths, number formats and type search executed, xcysh's manifest loader and bar parser compiled unchanged, and oxcyde's style file read; evo-theme, evo-core, evo-market, evo-industry, evo-sde, evo-esi, evo-xcy and evo-hooks feed evo-ui and the evevoid app, which draws to xcywm and talks to xcysh.")
+    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry, market, industry and intel maths, number formats and type search executed, xcysh's manifest loader and bar parser compiled unchanged, and oxcyde's style file read; evo-theme, evo-core, evo-market, evo-industry, evo-intel, evo-sde, evo-esi, evo-xcy and evo-hooks feed evo-ui and the evevoid app, which draws to xcywm and talks to xcysh.")
 }
 
 // ---- proof ---------------------------------------------------------------------------------------------------------------------------
@@ -844,6 +850,10 @@ struct Counts {
     blueprints: String,
     jobs: usize,
     rigs: usize,
+    intel_pastes: String,
+    intel_rows: String,
+    systems: String,
+    stations: String,
 }
 
 /// 29085 -> "29,085"
@@ -886,11 +896,18 @@ impl Counts {
         let built = json("crates/evo-sde/tests/fixtures/industry-oracle.json");
         let blueprints = built.as_ref().and_then(|v| v["counts"]["blueprints"].as_u64()).unwrap_or(0);
         let rigs = built.as_ref().and_then(|v| v["counts"]["rigs"].as_u64()).unwrap_or(0) as usize;
+        // the pastes of the intel fixture, and every pilot, scan row and signature eve read out of them
+        let intel = json("crates/evo-intel/tests/fixtures/intel-oracle.json");
+        let cases = intel.as_ref().and_then(|v| v["cases"].as_array()).cloned().unwrap_or_default();
+        let intel_rows: usize = cases.iter().map(|c| ["local", "dscan", "sigs"].iter().map(|k| c[*k].as_array().map_or(0, Vec::len)).sum::<usize>()).sum();
+        let systems = sde.as_ref().and_then(|v| v["counts"]["systems"].as_u64()).unwrap_or(0);
+        let stations = sde.as_ref().and_then(|v| v["counts"]["stations"].as_u64()).unwrap_or(0);
         let hooks = fs::read_to_string(root.join("crates/evo-hooks/tests/fixtures/shell-oracle.json")).unwrap_or_default();
         let esi_tests = ["src/date.rs", "src/model.rs", "src/client.rs", "src/net.rs", "tests/client.rs"]
             .iter()
             .map(|f| count(&root.join("crates/evo-esi").join(f), "#[test]"))
             .sum();
+        let intel_pastes = cases.len();
         Counts {
             theme,
             commands: grouped(commands),
@@ -907,6 +924,10 @@ impl Counts {
             blueprints: grouped(blueprints),
             jobs,
             rigs,
+            intel_pastes: grouped(intel_pastes),
+            intel_rows: grouped(intel_rows),
+            systems: grouped(systems),
+            stations: grouped(stations),
         }
     }
 }
@@ -915,7 +936,7 @@ fn proof(root: &Path) -> String {
     let l = look(Kind::Modern, "noir", false);
     let t = l.theme;
     let c = Counts::read(root);
-    let (w, h) = (1280.0, 820.0);
+    let (w, h) = (1280.0, 1016.0);
     let mut s = Svg::new(w, h);
     s.rect(0.0, 0.0, w, h, t.bg);
     let stats = [
@@ -930,6 +951,10 @@ fn proof(root: &Path) -> String {
         (c.blueprints.clone(), "BLUEPRINTS", "baked in, each with what it makes"),
         (c.jobs.to_string(), "WHOLE JOBS", "priced end to end like eve's page"),
         (c.rigs.to_string(), "RIGS", "with their reach, from the game's data"),
+        (c.systems.clone(), "SYSTEMS", "baked in, each with its security"),
+        (c.stations.clone(), "STATIONS", "baked in, with their systems"),
+        (c.intel_pastes.clone(), "INTEL PASTES", "read like eve's parsers read them"),
+        (c.intel_rows.clone(), "PILOTS AND SCAN ROWS", "that eve read out of those pastes"),
         (c.esi_tests.to_string(), "ESI TESTS", "against a stand-in, not the live API"),
         (c.shell_actions.to_string(), "SHELL ACTIONS", "loaded by xcysh's own loader"),
         (c.bar_lines.to_string(), "BAR LINES", "parsed by xcysh's own parser"),
@@ -949,7 +974,7 @@ fn proof(root: &Path) -> String {
         s.text(x + 18.0, y + 132.0, a, t.accent_text(), 10.0, MONO, "letter-spacing=\"1.5\"");
         s.text(x + 18.0, y + 154.0, b, t.text_faint, 11.0, SANS, "");
     }
-    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market and industry cases, whole jobs, number formats and type searches against eve's own code, the game types, blueprints and rigs baked in, the tests of the ESI client (which runs against a stand-in), launcher actions and bar lines that xcysh's own code accepted, the golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
+    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market and industry cases, whole jobs, number formats, type searches and pasted intel against eve's own code, the game types, blueprints, rigs, systems and stations baked in, the tests of the ESI client (which runs against a stand-in), launcher actions and bar lines that xcysh's own code accepted, the golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
 }
 
 // ---- Zen ----------------------------------------------------------------------------------------------------------------------------

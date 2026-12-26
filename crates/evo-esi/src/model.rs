@@ -55,6 +55,54 @@ impl SystemIndices {
     }
 }
 
+/// an id and its name, as `/universe/ids/` gives them
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedId {
+    pub id: u64,
+    pub name: String,
+}
+
+/// what `/universe/ids/` made of a list of names: for each kind (`characters`, `corporations`, `alliances`, `systems`, ...) that anything
+/// was found for, what was found. A name that is nothing is in none of them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Ids {
+    pub kinds: Vec<(String, Vec<NamedId>)>,
+}
+
+impl Ids {
+    pub fn kind(&self, kind: &str) -> &[NamedId] {
+        self.kinds.iter().find(|(k, _)| k == kind).map_or(&[], |(_, v)| v)
+    }
+}
+
+/// who a pilot flies with, from `/characters/affiliation/`
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Affiliation {
+    pub character_id: u64,
+    pub corporation_id: u64,
+    pub alliance_id: Option<u64>,
+    pub faction_id: Option<u64>,
+}
+
+/// an id with its kind and its name, from `/universe/names/`
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Named {
+    pub category: String,
+    pub id: u64,
+    pub name: String,
+}
+
+/// the public sheet of a pilot, from `/characters/{id}/`
+#[derive(Clone, Debug, PartialEq)]
+pub struct Character {
+    pub name: String,
+    pub corporation_id: u64,
+    pub alliance_id: Option<u64>,
+    pub faction_id: Option<u64>,
+    /// `-10.0` to `10.0`; a pilot who was never given one has none
+    pub security_status: Option<f64>,
+}
+
 fn shape(what: &str, i: usize, field: &str) -> Error {
     Error::Shape(format!("{what}[{i}]: {field} is missing or not what it should be"))
 }
@@ -153,6 +201,88 @@ pub fn parse_industry_systems(body: &str) -> Result<Vec<SystemIndices>, Error> {
         out.push(SystemIndices { system_id: small(s, "solar_system_id").ok_or_else(|| bad("solar_system_id"))?, indices });
     }
     Ok(out)
+}
+
+fn id_of(v: &Value, key: &str) -> Option<u64> {
+    v.get(key).and_then(Value::as_u64)
+}
+
+fn opt_id(v: &Value, key: &str) -> Result<Option<u64>, ()> {
+    match v.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(x) => x.as_u64().map(Some).ok_or(()),
+    }
+}
+
+/// `/universe/ids/`: an object of lists, one for each kind of thing that the names turned out to be; `{}` when none of them was anything
+pub fn parse_universe_ids(body: &str) -> Result<Ids, Error> {
+    let v: Value = serde_json::from_str(body).map_err(|e| Error::Shape(format!("ids: {e}")))?;
+    let Some(obj) = v.as_object() else { return Err(Error::Shape("ids: not an object".into())) };
+    let mut kinds = Vec::new();
+    for (kind, list) in obj {
+        let Some(list) = list.as_array() else { return Err(Error::Shape(format!("ids.{kind}: not a list"))) };
+        let mut found = Vec::with_capacity(list.len());
+        for (i, r) in list.iter().enumerate() {
+            let (Some(id), Some(name)) = (id_of(r, "id"), r.get("name").and_then(Value::as_str)) else {
+                return Err(shape(&format!("ids.{kind}"), i, "id or name"));
+            };
+            found.push(NamedId { id, name: name.to_string() });
+        }
+        kinds.push((kind.clone(), found));
+    }
+    Ok(Ids { kinds })
+}
+
+/// `/characters/affiliation/`: one row for each pilot asked about
+pub fn parse_affiliations(body: &str) -> Result<Vec<Affiliation>, Error> {
+    let v: Value = serde_json::from_str(body).map_err(|e| Error::Shape(format!("affiliation: {e}")))?;
+    let Some(list) = v.as_array() else { return Err(Error::Shape("affiliation: not a list".into())) };
+    list.iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let (Some(character_id), Some(corporation_id)) = (id_of(r, "character_id"), id_of(r, "corporation_id")) else {
+                return Err(shape("affiliation", i, "character_id or corporation_id"));
+            };
+            let alliance_id = opt_id(r, "alliance_id").map_err(|()| shape("affiliation", i, "alliance_id"))?;
+            let faction_id = opt_id(r, "faction_id").map_err(|()| shape("affiliation", i, "faction_id"))?;
+            Ok(Affiliation { character_id, corporation_id, alliance_id, faction_id })
+        })
+        .collect()
+}
+
+/// `/universe/names/`: one row for each id asked about
+pub fn parse_names(body: &str) -> Result<Vec<Named>, Error> {
+    let v: Value = serde_json::from_str(body).map_err(|e| Error::Shape(format!("names: {e}")))?;
+    let Some(list) = v.as_array() else { return Err(Error::Shape("names: not a list".into())) };
+    list.iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let (Some(id), Some(category), Some(name)) = (id_of(r, "id"), r.get("category").and_then(Value::as_str), r.get("name").and_then(Value::as_str))
+            else {
+                return Err(shape("names", i, "id, category or name"));
+            };
+            Ok(Named { category: category.to_string(), id, name: name.to_string() })
+        })
+        .collect()
+}
+
+/// `/characters/{id}/`
+pub fn parse_character(body: &str) -> Result<Character, Error> {
+    let v: Value = serde_json::from_str(body).map_err(|e| Error::Shape(format!("character: {e}")))?;
+    let (Some(name), Some(corporation_id)) = (v.get("name").and_then(Value::as_str), id_of(&v, "corporation_id")) else {
+        return Err(shape("character", 0, "name or corporation_id"));
+    };
+    let security_status = match v.get("security_status") {
+        None | Some(Value::Null) => None,
+        Some(x) => Some(x.as_f64().filter(|s| s.is_finite() && (-10.0..=10.0).contains(s)).ok_or_else(|| shape("character", 0, "security_status"))?),
+    };
+    Ok(Character {
+        name: name.to_string(),
+        corporation_id,
+        alliance_id: opt_id(&v, "alliance_id").map_err(|()| shape("character", 0, "alliance_id"))?,
+        faction_id: opt_id(&v, "faction_id").map_err(|()| shape("character", 0, "faction_id"))?,
+        security_status,
+    })
 }
 
 #[cfg(test)]
@@ -256,6 +386,62 @@ mod tests {
             r#"[{"cost_indices":[]}]"#,
         ] {
             assert!(parse_industry_systems(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn ids_affiliations_names_and_sheets_are_read_and_checked() {
+        let ids = parse_universe_ids(r#"{"characters":[{"id":2112000001,"name":"Alice"}],"agents":[]}"#).unwrap();
+        assert_eq!(ids.kind("characters"), [NamedId { id: 2112000001, name: "Alice".into() }]);
+        assert!(ids.kind("agents").is_empty() && ids.kind("systems").is_empty());
+        assert_eq!(parse_universe_ids("{}").unwrap(), Ids::default());
+        for bad in [
+            "[]",
+            "null",
+            r#"{"characters":{}}"#,
+            r#"{"characters":[{"id":1}]}"#,
+            r#"{"characters":[{"name":"x"}]}"#,
+            r#"{"characters":[{"id":-1,"name":"x"}]}"#,
+            r#"{"error":"x"}"#,
+        ] {
+            assert!(parse_universe_ids(bad).is_err(), "{bad}");
+        }
+
+        let aff = parse_affiliations(
+            r#"[{"character_id":1,"corporation_id":2,"alliance_id":3,"faction_id":4},{"character_id":5,"corporation_id":6,"alliance_id":null}]"#,
+        )
+        .unwrap();
+        assert_eq!(aff[0], Affiliation { character_id: 1, corporation_id: 2, alliance_id: Some(3), faction_id: Some(4) });
+        assert_eq!(aff[1], Affiliation { character_id: 5, corporation_id: 6, alliance_id: None, faction_id: None });
+        for bad in [
+            "{}",
+            r#"[{"character_id":1}]"#,
+            r#"[{"corporation_id":1}]"#,
+            r#"[{"character_id":1,"corporation_id":2,"alliance_id":"x"}]"#,
+            r#"[{"character_id":1,"corporation_id":2,"faction_id":-1}]"#,
+        ] {
+            assert!(parse_affiliations(bad).is_err(), "{bad}");
+        }
+
+        let n = parse_names(r#"[{"category":"corporation","id":9,"name":"Corp"}]"#).unwrap();
+        assert_eq!(n[0], Named { category: "corporation".into(), id: 9, name: "Corp".into() });
+        for bad in ["{}", r#"[{"id":9,"name":"x"}]"#, r#"[{"category":"x","name":"x"}]"#, r#"[{"category":"x","id":9}]"#] {
+            assert!(parse_names(bad).is_err(), "{bad}");
+        }
+
+        let c = parse_character(r#"{"name":"Alice","corporation_id":7,"security_status":-9.99,"birthday":"x"}"#).unwrap();
+        assert_eq!((c.name.as_str(), c.corporation_id, c.alliance_id, c.security_status), ("Alice", 7, None, Some(-9.99)));
+        assert_eq!(parse_character(r#"{"name":"Alice","corporation_id":7}"#).unwrap().security_status, None, "none given is none, not zero");
+        assert_eq!(parse_character(r#"{"name":"Alice","corporation_id":7,"security_status":null}"#).unwrap().security_status, None);
+        for bad in [
+            "[]",
+            r#"{"corporation_id":7}"#,
+            r#"{"name":"A"}"#,
+            r#"{"name":"A","corporation_id":7,"security_status":11}"#,
+            r#"{"name":"A","corporation_id":7,"security_status":"1"}"#,
+            r#"{"name":"A","corporation_id":7,"alliance_id":"x"}"#,
+        ] {
+            assert!(parse_character(bad).is_err(), "{bad}");
         }
     }
 }

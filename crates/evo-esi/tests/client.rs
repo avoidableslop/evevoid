@@ -10,8 +10,10 @@ use evo_esi::{Error, Esi, Ureq, http_date, parse_orders};
 
 #[derive(Clone, Debug)]
 struct Hit {
+    method: String,
     path: String,
     headers: HashMap<String, String>,
+    body: String,
 }
 
 struct Resp {
@@ -43,6 +45,7 @@ impl StandIn {
                 if r.read_line(&mut line).unwrap_or(0) == 0 {
                     continue;
                 }
+                let method = line.split(' ').next().unwrap_or("").to_string();
                 let path = line.split(' ').nth(1).unwrap_or("").to_string();
                 let mut headers = HashMap::new();
                 loop {
@@ -55,7 +58,9 @@ impl StandIn {
                         headers.insert(k.to_ascii_lowercase(), v.to_string());
                     }
                 }
-                let hit = Hit { path, headers };
+                let mut body = vec![0u8; headers.get("content-length").and_then(|n| n.parse().ok()).unwrap_or(0)];
+                r.read_exact(&mut body).unwrap();
+                let hit = Hit { method, path, headers, body: String::from_utf8(body).unwrap() };
                 let n = {
                     let mut s = seen.lock().unwrap();
                     s.push(hit.clone());
@@ -257,6 +262,21 @@ fn a_nearly_spent_error_limit_stops_it_even_on_a_good_answer() {
 }
 
 #[test]
+fn the_error_limit_is_kept_to_from_one_below_twenty_for_either_kind_of_call() {
+    for (remain, blocked) in [(19, true), (20, false), (21, false)] {
+        let srv = StandIn::start(move |h, _| Resp {
+            status: 200,
+            headers: vec![("X-ESI-Error-Limit-Remain", remain.to_string()), ("X-ESI-Error-Limit-Reset", "50".into())],
+            body: if h.method == "POST" { "[]".into() } else { page_of(1, 1) },
+        });
+        let (get, post) = (srv.client(&clock()), srv.client(&clock()));
+        get.market_book(10000002, 34).unwrap();
+        post.affiliations(&[1]).unwrap();
+        assert_eq!((get.blocked_until().is_some(), post.blocked_until().is_some()), (blocked, blocked), "{remain} left");
+    }
+}
+
+#[test]
 fn a_200_that_is_not_a_book_is_refused_and_not_kept() {
     let srv = StandIn::start(|_, n| if n == 1 { ok(r#"{"error":"nope"}"#.into()) } else { ok(page_of(1, 2)) });
     let now = clock();
@@ -351,4 +371,150 @@ fn a_prices_or_indices_answer_of_the_wrong_shape_is_refused_and_not_kept() {
     assert!(matches!(esi.industry_systems(), Err(Error::Shape(_))));
     assert_eq!(esi.market_prices().unwrap().rows.len(), 1, "the bad answer was not cached");
     assert_eq!(esi.industry_systems().unwrap().systems.len(), 1);
+}
+
+#[test]
+fn names_are_sent_as_a_json_post_and_the_same_ones_are_not_sent_twice() {
+    let srv = StandIn::start(|h, _| {
+        assert_eq!((h.method.as_str(), h.path.as_str()), ("POST", "/latest/universe/ids/"));
+        ok(r#"{"characters":[{"id":2112000001,"name":"Alice Example"},{"id":2112000002,"name":"Bob"}],"systems":[{"id":30000142,"name":"Jita"}]}"#.into())
+    });
+    let now = clock();
+    let esi = srv.client(&now);
+    let names = vec!["Alice Example".to_string(), "Bob \"the\" Builder".to_string(), "Jita".to_string()];
+    let ids = esi.universe_ids(&names).unwrap();
+    assert_eq!(ids.kind("characters").iter().map(|c| (c.id, c.name.as_str())).collect::<Vec<_>>(), [(2112000001, "Alice Example"), (2112000002, "Bob")]);
+    assert_eq!(ids.kind("systems")[0].id, 30000142);
+    assert!(ids.kind("corporations").is_empty());
+    let hits = srv.hits();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].headers["content-type"], "application/json");
+    assert_eq!(hits[0].headers["accept"], "application/json");
+    assert!(hits[0].headers["user-agent"].starts_with("evevoid/"));
+    let sent: Vec<String> = serde_json::from_str(&hits[0].body).unwrap();
+    assert_eq!(sent, names, "the body is the names, as a JSON list, quotes and all");
+    // the same names again within the hour: no second call; after the hour: one
+    assert_eq!(esi.universe_ids(&names).unwrap(), ids);
+    assert_eq!(srv.hits().len(), 1);
+    now.store(T0 + 3599, Ordering::SeqCst);
+    esi.universe_ids(&names).unwrap();
+    assert_eq!(srv.hits().len(), 1, "still inside the hour");
+    now.store(T0 + 3600, Ordering::SeqCst);
+    esi.universe_ids(&names).unwrap();
+    assert_eq!(srv.hits().len(), 2, "an hour on, asked again");
+    // other names are another question
+    esi.universe_ids(&names[..1]).unwrap();
+    assert_eq!(srv.hits().len(), 3);
+}
+
+#[test]
+fn affiliations_and_names_of_ids_are_read_and_kept_for_their_own_time() {
+    let srv = StandIn::start(|h, _| match h.path.as_str() {
+        "/latest/characters/affiliation/" => {
+            ok(r#"[{"character_id":1,"corporation_id":98000001,"alliance_id":99000001,"faction_id":500001},{"character_id":2,"corporation_id":98000002}]"#
+                .into())
+        }
+        "/latest/universe/names/" => {
+            ok(r#"[{"category":"corporation","id":98000001,"name":"Some Corp"},{"category":"alliance","id":99000001,"name":"Some Alliance"}]"#.into())
+        }
+        p => panic!("{p}"),
+    });
+    let now = clock();
+    let esi = srv.client(&now);
+    let aff = esi.affiliations(&[1, 2]).unwrap();
+    assert_eq!((aff[0].corporation_id, aff[0].alliance_id, aff[0].faction_id), (98000001, Some(99000001), Some(500001)));
+    assert_eq!((aff[1].corporation_id, aff[1].alliance_id, aff[1].faction_id), (98000002, None, None));
+    assert_eq!(serde_json::from_str::<Vec<u64>>(&srv.hits()[0].body).unwrap(), [1, 2]);
+    let names = esi.names(&[98000001, 99000001]).unwrap();
+    assert_eq!((names[0].category.as_str(), names[0].name.as_str(), names[1].id), ("corporation", "Some Corp", 99000001));
+    esi.affiliations(&[1, 2]).unwrap();
+    esi.names(&[98000001, 99000001]).unwrap();
+    assert_eq!(srv.hits().len(), 2, "both answered from memory");
+    now.store(T0 + 300, Ordering::SeqCst);
+    esi.affiliations(&[1, 2]).unwrap();
+    esi.names(&[98000001, 99000001]).unwrap();
+    assert_eq!(srv.hits().len(), 3, "who flies with whom goes stale after five minutes, what an id is called does not");
+    now.store(T0 + 86399, Ordering::SeqCst);
+    esi.names(&[98000001, 99000001]).unwrap();
+    assert_eq!(srv.hits().len(), 3, "a day less a second on, what an id is called is still kept");
+    now.store(T0 + 86400, Ordering::SeqCst);
+    esi.names(&[98000001, 99000001]).unwrap();
+    assert_eq!(srv.hits().len(), 4, "and after the day it is asked again");
+}
+
+#[test]
+fn a_pilots_sheet_is_a_get_and_keeps_to_its_expires() {
+    let srv = StandIn::start(|h, _| {
+        assert_eq!((h.method.as_str(), h.path.as_str()), ("GET", "/latest/characters/2112000001/"));
+        Resp {
+            status: 200,
+            headers: vec![("Expires", http_date(T0 + 600))],
+            body: r#"{"name":"Alice Example","corporation_id":98000001,"alliance_id":99000001,"security_status":-1.5,"birthday":"2010-01-01T00:00:00Z"}"#
+                .into(),
+        }
+    });
+    let now = clock();
+    let esi = srv.client(&now);
+    let c = esi.character(2112000001).unwrap();
+    assert_eq!(
+        (c.name.as_str(), c.corporation_id, c.alliance_id, c.faction_id, c.security_status),
+        ("Alice Example", 98000001, Some(99000001), None, Some(-1.5))
+    );
+    esi.character(2112000001).unwrap();
+    assert_eq!(srv.hits().len(), 1);
+}
+
+#[test]
+fn a_post_that_fails_is_a_failure_and_the_rules_of_the_road_hold_for_it_too() {
+    // 400 and 404 are answers, not data
+    let srv = StandIn::start(|_, _| Resp { status: 404, headers: vec![], body: r#"{"error":"Invalid IDs: [5]"}"#.into() });
+    let esi = srv.client(&clock());
+    match esi.names(&[5]) {
+        Err(Error::Status { code: 404, path, text }) => {
+            assert_eq!(path, "/universe/names/");
+            assert!(text.contains("Invalid IDs"), "{text}");
+        }
+        other => panic!("{other:?}"),
+    }
+    // a 200 with an error object is not a list of names
+    let srv = StandIn::start(|_, _| ok(r#"{"error":"nope"}"#.into()));
+    let esi = srv.client(&clock());
+    assert!(matches!(esi.affiliations(&[1]), Err(Error::Shape(_))));
+    assert!(matches!(esi.names(&[1]), Err(Error::Shape(_))));
+    assert!(matches!(esi.universe_ids(&["x".to_string()]), Err(Error::Shape(_))));
+    // a 429 blocks the next call of any route until Retry-After has passed
+    let srv = StandIn::start(|h, _| {
+        if h.path.ends_with("/universe/ids/") {
+            Resp { status: 429, headers: vec![("Retry-After", "30".into())], body: String::new() }
+        } else {
+            ok("[]".into())
+        }
+    });
+    let now = clock();
+    let esi = srv.client(&now);
+    assert_eq!(esi.universe_ids(&["x".to_string()]), Err(Error::Blocked { until: T0 + 30 }));
+    assert_eq!(esi.affiliations(&[1]), Err(Error::Blocked { until: T0 + 30 }), "no other route is asked either");
+    assert_eq!(srv.hits().len(), 1);
+    now.store(T0 + 30, Ordering::SeqCst);
+    assert!(esi.affiliations(&[1]).unwrap().is_empty());
+}
+
+#[test]
+fn a_call_with_more_than_esi_takes_is_refused_before_it_is_made() {
+    let srv = StandIn::start(|_, _| ok("{}".into()));
+    let esi = srv.client(&clock());
+    let names: Vec<String> = (0..=evo_esi::MAX_NAMES).map(|i| format!("n{i}")).collect();
+    assert!(matches!(esi.universe_ids(&names), Err(Error::Shape(_))));
+    let ids: Vec<u64> = (0..=evo_esi::MAX_IDS as u64).collect();
+    assert!(matches!(esi.affiliations(&ids), Err(Error::Shape(_))));
+    assert!(matches!(esi.names(&ids), Err(Error::Shape(_))));
+    assert!(srv.hits().is_empty(), "nothing was sent");
+    // exactly what ESI takes goes out
+    assert!(esi.universe_ids(&names[..evo_esi::MAX_NAMES]).unwrap().kinds.is_empty());
+    assert_eq!(srv.hits().len(), 1);
+    let srv = StandIn::start(|_, _| ok("[]".into()));
+    let esi = srv.client(&clock());
+    assert!(esi.affiliations(&ids[..evo_esi::MAX_IDS]).unwrap().is_empty());
+    assert!(esi.names(&ids[..evo_esi::MAX_IDS]).unwrap().is_empty());
+    assert_eq!(srv.hits().len(), 2);
 }
