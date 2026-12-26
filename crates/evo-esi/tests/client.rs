@@ -302,3 +302,13 @@ fn the_cache_is_bounded_and_drops_what_expires_first() {
     esi.market_book(10000002, 1).unwrap();
     assert_eq!(srv.hits().len(), 258, "the first to expire was dropped to make room");
 }
+
+#[test]
+fn a_404_on_the_history_is_nobody_trading_it_and_any_other_failure_is_a_failure() {
+    let srv = StandIn::start(|_, _| Resp { status: 404, headers: vec![], body: r#"{"error":"Type not found"}"#.into() });
+    let h = srv.client(&clock()).market_history(10000002, 34).unwrap();
+    assert!(h.days.is_empty());
+    assert_eq!((h.fetched, h.expires), (T0, T0 + 60));
+    let srv = StandIn::start(|_, _| Resp { status: 500, headers: vec![], body: "boom".into() });
+    assert!(matches!(srv.client(&clock()).market_history(10000002, 34), Err(Error::Status { code: 500, .. })));
+}

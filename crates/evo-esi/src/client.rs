@@ -221,7 +221,15 @@ impl Esi {
     /// the daily history of a type in a region
     pub fn market_history(&self, region_id: u32, type_id: u32) -> Result<History, Error> {
         let path = format!("/markets/{region_id}/history/?type_id={type_id}");
-        let (body, fetched, expires) = self.text(&path, |b| parse_history(b).map(drop))?;
+        let (body, fetched, expires) = match self.text(&path, |b| parse_history(b).map(drop)) {
+            Ok(x) => x,
+            // ESI's way of saying nobody has traded it there: an empty history (any other failure stays one, so that a gap is not kept as a quiet market)
+            Err(Error::Status { code: 404, .. }) => {
+                let now = (self.clock)();
+                return Ok(History { region_id, type_id, days: Vec::new(), fetched: now, expires: now + DEFAULT_TTL });
+            }
+            Err(e) => return Err(e),
+        };
         Ok(History { region_id, type_id, days: parse_history(&body)?, fetched, expires })
     }
 }

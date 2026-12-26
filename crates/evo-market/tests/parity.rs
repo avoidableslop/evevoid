@@ -230,3 +230,35 @@ fn trimmed_books() {
         assert_eq!(bids, levels(&c["out"]["bids"]), "trim {i} bids");
     }
 }
+
+#[test]
+fn books_pool_into_levels_as_eve_pools_them() {
+    let f = fixture();
+    let cases = f["to_books"].as_array().expect("to_books");
+    assert!(cases.len() >= 400);
+    for (i, c) in cases.iter().enumerate() {
+        let orders: Vec<Resting> = c["orders"]
+            .as_array()
+            .expect("orders")
+            .iter()
+            .map(|o| Resting {
+                is_buy_order: o["is_buy_order"].as_bool().expect("flag"),
+                price: field(o, "price"),
+                volume_remain: field(o, "volume_remain"),
+                location_id: o["location_id"].as_i64().expect("a location"),
+            })
+            .collect();
+        let got = to_book(&orders, c["station"].as_i64());
+        let want = &c["out"];
+        for (name, mine, theirs) in [("sells", &got.sells, &want["sells"]), ("buys", &got.buys, &want["buys"])] {
+            let theirs = levels(theirs);
+            assert_eq!(mine.len(), theirs.len(), "case {i}: {name} levels");
+            for (a, b) in mine.iter().zip(&theirs) {
+                same(a.p, b.p, &format!("case {i} {name} price"));
+                same(a.v, b.v, &format!("case {i} {name} volume"));
+            }
+        }
+        assert_eq!(got.sell_orders as f64, field(want, "sellOrders"), "case {i}: sell orders");
+        assert_eq!(got.buy_orders as f64, field(want, "buyOrders"), "case {i}: buy orders");
+    }
+}

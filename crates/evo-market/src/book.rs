@@ -1,4 +1,6 @@
-//! Best prices out of an order book and the header-strip quote (eve `market.ts`).
+//! Best prices out of an order book and the header-strip quote (eve `market.ts`), and a book as price levels (eve `fit/pricing.ts`).
+
+use crate::depth::DepthLevel;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Order {
@@ -82,4 +84,87 @@ pub fn tick_quote(orders: &[Order], hist: &[f64], reference: Option<f64>, statio
     // `prev ? ... : 0`: zero, and NaN, are falsy
     let ch = if prev != 0.0 && !prev.is_nan() { ((mid - prev) / prev) * 100.0 } else { 0.0 };
     Quote { mid, ch }
+}
+
+/// a resting order as [`to_book`] reads it
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Resting {
+    pub is_buy_order: bool,
+    pub price: f64,
+    pub volume_remain: f64,
+    pub location_id: i64,
+}
+
+/// a book pooled by price: asks cheapest first, bids dearest first, and how many orders went into each side
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Book {
+    pub sells: Vec<DepthLevel>,
+    pub buys: Vec<DepthLevel>,
+    pub sell_orders: usize,
+    pub buy_orders: usize,
+}
+
+/// orders pooled into price levels (eve `toBook`). An order with no units or no price is not in the book, and neither is one outside
+/// `station` when a station is given. Orders at one price add up in the order they came, like the original's map does.
+pub fn to_book(orders: &[Resting], station: Option<i64>) -> Book {
+    let (mut sells, mut buys): (Vec<DepthLevel>, Vec<DepthLevel>) = (Vec::new(), Vec::new());
+    for o in orders {
+        if station.is_some_and(|s| o.location_id != s) {
+            continue;
+        }
+        // `!(x > 0)` in the original: a NaN is out too
+        if !positive(o.volume_remain) || !positive(o.price) {
+            continue;
+        }
+        (if o.is_buy_order { &mut buys } else { &mut sells }).push(DepthLevel { p: o.price, v: o.volume_remain });
+    }
+    let (sell_orders, buy_orders) = (sells.len(), buys.len());
+    Book { sells: pool(sells, 1.0), buys: pool(buys, -1.0), sell_orders, buy_orders }
+}
+
+fn positive(x: f64) -> bool {
+    x > 0.0
+}
+
+/// one level per price, in price order (`dir` 1 up, -1 down); a stable sort keeps the encounter order of orders at one price, so the
+/// volumes are added in the order the original adds them
+fn pool(mut side: Vec<DepthLevel>, dir: f64) -> Vec<DepthLevel> {
+    side.sort_by(|a, b| (dir * a.p).total_cmp(&(dir * b.p)));
+    let mut out: Vec<DepthLevel> = Vec::with_capacity(side.len());
+    for l in side {
+        match out.last_mut() {
+            Some(last) if last.p == l.p => last.v += l.v,
+            _ => out.push(l),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// volumes at one price are added in the order the orders came, which with fractions is not the same sum in another order
+    #[test]
+    fn a_long_book_is_pooled_in_the_order_it_came() {
+        let orders: Vec<Resting> = (0..300)
+            .map(|i| Resting {
+                is_buy_order: false,
+                price: [5.0, 6.0, 7.0][i % 3],
+                // fractions of very different size: the rounding of the sum depends on the order they are added in
+                volume_remain: if i % 7 == 0 { 1e9 + i as f64 } else { 0.1 + (i as f64) * 1e-7 },
+                location_id: 1,
+            })
+            .collect();
+        let got = to_book(&orders, None);
+        for l in &got.sells {
+            let mut want = None;
+            for o in orders.iter().filter(|o| o.price == l.p) {
+                want = Some(want.map_or(o.volume_remain, |w| w + o.volume_remain));
+            }
+            assert_eq!(l.v, want.unwrap(), "the level at {}", l.p);
+        }
+        assert_eq!(got.sells.iter().map(|l| l.p).collect::<Vec<_>>(), vec![5.0, 6.0, 7.0]);
+        assert_eq!(got.sell_orders, 300);
+    }
 }

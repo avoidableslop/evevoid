@@ -15,6 +15,7 @@ use evo_ui::widgets::{self, Tone, galley, label_galley};
 use evo_ui::{Backdrop, Skin, look_page};
 use evo_xcy::{Source, Store, Watcher};
 
+use crate::desk::{Desk, feed::Feed};
 use crate::xcyos::{self, Act, Hooks};
 
 const PAGE_MAX: f32 = 1240.0;
@@ -61,6 +62,8 @@ pub struct Options {
     pub background: Option<bool>,
     /// the scene stands at this second of its clock and nothing wakes the window (pictures and tests); `None` is the clock of the window
     pub clock: Option<f64>,
+    /// where the market desk reads books from; none is ESI itself
+    pub market: Option<Feed>,
 }
 
 pub struct App {
@@ -83,6 +86,7 @@ pub struct App {
     snapshot: Option<xcyos::Snapshot>,
     backdrop: Backdrop,
     clock: Option<f64>,
+    desk: Desk,
 }
 
 impl App {
@@ -119,6 +123,7 @@ impl App {
             snapshot: opts.snapshot,
             backdrop: Backdrop::default(),
             clock: opts.clock,
+            desk: Desk::new(opts.market),
         };
         if let Some(b) = opts.background {
             app.store.background = b;
@@ -147,6 +152,11 @@ impl App {
     /// whether the backdrop is drawn and whether it moves: what the person wants, within what oxcyde's settings allow
     pub fn backdrop_mode(&self) -> Mode {
         Mode::resolve(self.store.background, &self.settings)
+    }
+
+    /// the market desk (for tests)
+    pub fn desk(&self) -> &Desk {
+        &self.desk
     }
 
     pub fn view(&self) -> &View {
@@ -293,6 +303,12 @@ impl App {
         let mut go = None;
         match self.view.clone() {
             View::Home => crate::home::show(ui, &mut go),
+            View::Module(m, arg) if m.code == "MKT" => {
+                // a picture or a test has a fixed clock and nothing to wake; a window asks to be woken for the next thing to read
+                if let Some(next) = self.desk.show(ui, &arg, self.clock.is_none()) {
+                    self.view = View::Module(m, next);
+                }
+            }
             View::Module(m, arg) => crate::home::module_page(ui, m, &arg),
             View::Look => self.look_page(ui),
             View::Xcyos => self.xcyos_page(ui),
@@ -384,7 +400,7 @@ impl App {
             ui.scope_builder(UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 self.brand(ui);
-                if ui.available_width() > 980.0 {
+                if ui.available_width() > self.rail_width(ui) {
                     ui.add_space(10.0);
                     for m in MODULES.iter().filter(|m| m.nav) {
                         let on = match &self.view {
@@ -408,6 +424,16 @@ impl App {
                 });
             });
         });
+    }
+
+    /// the width the bar needs, after the brand, before the module rail fits beside the command line and the two buttons: it is as wide as the
+    /// type of the style in force makes the codes
+    fn rail_width(&self, ui: &Ui) -> f32 {
+        let sk = Skin::get(ui.ctx());
+        let t = sk.look.theme;
+        let rail: f32 = MODULES.iter().filter(|m| m.nav).map(|m| (galley(ui, m.code, &sk.faces.body, t.text).size().x + 28.0).max(64.0) + 6.0).sum();
+        // what is left of the bar is the command line (320), LOOK and XCYOS, and the gap between them and the rail
+        rail + 320.0 + 126.0
     }
 
     fn brand(&self, ui: &mut Ui) {

@@ -11,7 +11,7 @@ pub mod depth;
 pub mod fees;
 mod js;
 
-pub use book::{Best, BestOrNull, Order, Quote, book_best, book_best_or_null, tick_quote};
+pub use book::{Best, BestOrNull, Book, Order, Quote, Resting, book_best, book_best_or_null, tick_quote, to_book};
 pub use depth::{ArbLimit, ArbOpts, ArbStep, ArbWalk, DepthLevel, Stop, trim_for_arb, walk_arb};
 pub use fees::{
     BROKER_FEE_BASE, DEFAULT_FEE_PROFILE, FeeProfile, Fees, MIN_BROKER_ISK, NetOpts, SALES_TAX_BASE, STRUCTURE_SCC_BROKER, broker_fee_isk, broker_fee_rate,

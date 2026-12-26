@@ -103,6 +103,16 @@ mod tests {
         assert!(parse_orders("[]").unwrap().is_empty(), "an empty book is a book");
     }
 
+    /// serde_json's default float parser can land one step from the double a 17-digit literal names; a price must be the price
+    #[test]
+    fn a_price_is_the_double_its_digits_name() {
+        for text in ["16436268260126.143", "0.014499999999999999", "0.10074999999999999", "5.01", "1234567.89"] {
+            let want: f64 = text.parse().unwrap();
+            let row = ROW.replace("5.25", text);
+            assert_eq!(parse_orders(&format!("[{row}]")).unwrap()[0].price, want, "{text}");
+        }
+    }
+
     #[test]
     fn a_missing_system_is_none_and_the_other_gaps_are_refused() {
         let no_system = ROW.replace(r#""system_id":30000142,"#, "");

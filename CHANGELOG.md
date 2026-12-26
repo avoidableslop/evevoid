@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased: stage 1, market core and the xcyOS integration
+## Unreleased: stage 1, market core, the market desk and the xcyOS integration
+
+- **The market desk** (`MKT`, `crates/evevoid/src/desk`, ADR 0008): the market page is real. Search by name or open `MKT Tritanium`; the page has the best bid and ask, spread, a depth chart, 90 days of history with volume, ten levels a side, the flip with fees (a maxed trader's: Accounting V, Broker Relations V, neutral standings), a tab per trade hub (Jita, Amarr, Dodixie, Rens, Hek) and the lanes between hubs that still pay after fees and depth. PLEX has its one global market. Numbers print the way eve prints them. Three styles, drawn from eve's mock data in nine new pictures.
+- **Game data** (`evo-sde`): CCP's static data as eve.xcy.cx has it (build 3646012), baked into one table the binary carries: 29,085 types, 2,114 market groups, 114 regions, 8,490 systems, 5,210 stations, and eve's type search, checked on 403 queries.
+- **ESI client** (`evo-esi`): paged order books and history, cache by `ETag` and `Expires`, back-off on `420` and `429`, a generic `User-Agent`. Blocking `ureq` on `rustls`, on plain threads; nothing asks the network from the drawing thread. `EVEVOID_ESI_BASE` points it at a stand-in server for tests. **It has not run against the live ESI**: the sandbox it was built in could not reach it.
+- `evo-core::format`: eve's number formats with JavaScript's rounding (`toFixed`, `toLocaleString`), 11,713 cases replayed. It found that `serde_json` reads some 17-digit prices one bit off; `float_roundtrip` is on and a test pins it.
+- `evo-market::to_book`: eve's pooling of resting orders into price levels, 400 more oracle cases (4,500 in all).
+- The bar's module rail now hides when it would run into the command line (below about 1200 px at ten modules); it overlapped it before.
+- `cargo xtask sde` and `cargo xtask esi` rebuild the baked data and the stand-in's fixtures from eve. The proof pictures read every count from the repository.
+- Pictures: 56 (nine for the desk); the market module pictures were redrawn.
 
 - **The background** (`evo-theme/src/backdrop.rs`, `evo-ui/src/backdrop.rs`, ADR 0007): eve.xcy.cx's own drifting glyph field, ported (its glyph set, count rule, speeds, accent share and quieter inner pages), drawn as pixel faces in the three styles, as one mesh at ten ticks a second. The panels are glass while it is there, lifted so they keep their separation from the window. On or off from the Look page, `evevoid bg`, the word `BG` or a launcher action; frozen by `animations` off or `reduce_motion`, off in `lite`; free when off. Six pictures are drawn with it off.
 - Pictures: `--bg on|off` and `--at SECONDS` for `evevoid --shot`; the golden pictures freeze the field at a fixed time.

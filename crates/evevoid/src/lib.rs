@@ -3,6 +3,7 @@
 
 pub mod app;
 pub mod cli;
+pub mod desk;
 pub mod home;
 pub mod xcyos;
 

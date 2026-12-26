@@ -1,6 +1,6 @@
 # evevoid: design
 
-*Status: stage 0 built, stage 1 in progress (2026-12-26). This document says what exists, what was decided and by whom, and what is still open.*
+*Status: stage 0 built, stage 1 mostly built: the market desk is in (2026-12-26). This document says what exists, what was decided and by whom, and what is still open.*
 
 ## Intent
 
@@ -57,10 +57,14 @@ Apps of oxcyde read `~/.config/xcywm/style.json`: `preset` (modern, terminal, pi
 |---|---|
 | theme maths, 174 cases | `tools/oracle` compiles xcywm-px's own `theme.rs` and `style.rs` (kept unchanged in `tools/oracle/orig`) and dumps every theme × side × style, sliders, own accents, high contrast; `evo-theme/tests/oracle.rs` replays them |
 | command grammar, 1,688 commands + 135 paths | `tools/gen-modules.mjs` runs eve's `modules.ts` under Node and dumps what it answers; `evo-core/tests/parity.rs` replays them. A planted bug was seen to fail it |
-| market maths, 4,100 cases | `tools/gen-market.mjs` runs eve's `market.ts` and `depth.ts` (Node strips the types) on seeded random fee profiles, books, quotes and walks, plus the edges a random book never lands on, and dumps every answer; `evo-market/tests/parity.rs` replays them and compares every float bit for bit. Ten planted bugs were each seen to fail it (a rounding mode, a tie break, a boundary `<` against `<=`, the broker-fee floor and the structure-fee clamp) |
+| market maths, 4,500 cases | `tools/gen-market.mjs` runs eve's `market.ts` and `depth.ts` (Node strips the types) on seeded random fee profiles, books, quotes and walks, plus the edges a random book never lands on, and dumps every answer; `evo-market/tests/parity.rs` replays them and compares every float bit for bit. Ten planted bugs were each seen to fail it (a rounding mode, a tie break, a boundary `<` against `<=`, the broker-fee floor and the structure-fee clamp); seven more on the pooling of `pricing.ts` (one was an unstable sort, which a short book hides) |
+| number formats, 11,713 cases | `tools/gen-format.mjs` runs eve's `format.ts` under Node on edge values and seeded random ones; `evo-core/tests/format.rs` replays them. It found a real bug in the port: `serde_json` reads a 17-digit price one bit off unless `float_roundtrip` is on, which printed `.15` where eve prints `.14`; a test pins it. Fourteen planted bugs, thirteen seen to fail (the fourteenth changes nothing at exactly 100) |
+| game data and search, 29,085 types + 403 searches | `tools/gen-sde.mjs` reads eve's baked files and `type-search.ts`; `evo-sde/tests` require the same counts, the same record for sampled ids and the same ranked ids for 403 queries |
+| the ESI client | `evo-esi/tests/client.rs` runs it against a loopback server written for the test: paging (a short page is the last, 404 past page one is the end, ten pages at most, duplicates by order id), cache bounds, `ETag`, back-off on `420` and `429`, a history that 404s meaning nobody traded it. More than a dozen planted bugs were each seen to fail (a dedupe, a boundary of the page count, a back-off kept too short, a 404 read as a failure). **Never run against the live ESI** |
+| the market desk | `desk/model.rs` has the numbers (spread, flip, depth window, lanes, history stats) as plain functions with hand-checked unit tests; sixteen planted bugs, four of them first missed, each seen to fail after a test was added. The page is drawn from eve's mock data by `tests/desk.rs`, in three styles and seven states (landing, unknown name, not sold, down, another hub, lanes) |
 | xcyOS hooks, 42 actions and 10 bar lines | `tools/oracle-hooks` compiles xcysh's own manifest loader (`integrations.rs`) and bar-line parser (`plugins.rs`) unchanged; `cargo xtask hooks` stores what they make of evevoid's files; `evo-hooks/tests/hooks.rs` requires every action to load and every line to parse as meant, and every icon and colour to be one the shell draws (its loader does not check those). Twelve planted bugs were each seen to fail it |
 | the session bus | a private `dbus-daemon` per test, with stand-ins for the shell's notification server and tray watcher written to the shell's own signatures: types of the hints, a click coming back, the menu as the shell reads it, a watcher that appears late, the badge, no bus at all |
-| drawing, 47 pictures | `egui_kittest` draws the real app through wgpu on Vulkan: each style, each theme, dark and light, Look page, module page |
+| drawing, 56 pictures | `egui_kittest` draws the real app through wgpu on Vulkan: each style, each theme, dark and light, Look page, module page |
 | behaviour | tests click a style card and a swatch and type a command |
 | scope | `cargo xtask scope`: dependency tree, sources, binary. A planted X11 feature was seen to fail it |
 | launcher | five invented CPUs, no Zen core needed |
@@ -70,7 +74,7 @@ Apps of oxcyde read `~/.config/xcywm/style.json`: `preset` (modern, terminal, pi
 ## Stages
 
 0. **Done.** Window, look, command line, registry, gate, art.
-1. **Market core.** *In progress.* Done: fees, order book, depth walk (`evo-market`, 4,100 cases against eve). Next: the rest of eve's market code (desk, ledger, profit basket, reprocessing), the game data (SDE) baked into a read-only file the app maps, the market desk itself.
+1. **Market core.** *Mostly done.* Fees, order book, depth walk, pooling and number formats (`evo-market`, `evo-core`, against eve); the game data baked in (`evo-sde`); the ESI market client (`evo-esi`); the market desk. Still open: the ledger, the profit basket and reprocessing, which need sign-in or more of eve's code, and the first run against the live ESI.
 2. **Sign-in and the rest of the data.** ESI client (blocking, a small thread pool, `ureq`), PKCE sign-in through the system browser, the refresh token in the Secret Service; characters, orders, wallet.
 3. **The other desks**, in the order of use: industry, intel, war room, fits, routes.
 4. **Zen flavours measured** on real hardware; ship the ones that win.

@@ -8,17 +8,17 @@
 
 ## Where it stands
 
-This is **stage 1**: the window, the look, the command line, the market maths and the whole xcyOS integration are done and checked; the desks themselves come over module by module.
+This is **stage 1**: the window, the look, the command line, the game data, the market client, the first desk (the market) and the whole xcyOS integration are done and checked; the other desks come over module by module.
 
 | | |
 |---|---|
-| **Done** | the window (winit on Wayland, egui on wgpu on Vulkan) · the whole xcyOS look: 3 styles × 15 themes × dark and light, following oxcyde or kept as evevoid's own · the command line (`Ctrl+K`) with the grammar of eve.xcy.cx · the 39-module registry and home screen · the market maths: fees, order book, depth walk, 4,100 cases bit for bit against eve · **the xcyOS integration**: launcher actions, a bar and widget script, notifications, a tray with its menu, a dock badge, one instance, `evevoid://` links, the window rule, autostart · the local gate |
-| **Next** | the rest of eve's market code on baked data · the ESI client and sign-in with the secret kept in the desktop's keyring · the desks, starting with the market |
-| **Not verified yet** | speed on a Zen 4 or Zen 5 core · behaviour on real GPUs (everything here was drawn by a software Vulkan device) · a live xcywm and xcysh session: the hooks are tested against stand-ins written to the shell's own signatures, and the shell's own loader and parser are compiled and run on what evevoid writes, but nothing has run under a real oxcyde session yet · a real EVE sign-in |
+| **Done** | the window (winit on Wayland, egui on wgpu on Vulkan) · the whole xcyOS look: 3 styles × 15 themes × dark and light, following oxcyde or kept as evevoid's own · the command line (`Ctrl+K`) with the grammar of eve.xcy.cx · the 39-module registry and home screen · the market maths: fees, order book, depth walk, 4,500 cases bit for bit against eve · **the game data**, baked into the binary: 29,085 types, 2,114 market groups, 114 regions, 8,490 systems and 5,210 stations of CCP's own export, with eve's type search · **the ESI market client**: paging, cache by `ETag` and `Expires`, back-off on `420` and `429`, on plain threads · **the market desk** (`MKT`): search, a depth chart, 90 days of history, ten levels a side, the flip with fees, a tab per trade hub, and the lanes between hubs, the numbers printed the way eve prints them · **the xcyOS integration**: launcher actions, a bar and widget script, notifications, a tray with its menu, a dock badge, one instance, `evevoid://` links, the window rule, autostart · the local gate |
+| **Next** | sign-in with the secret kept in the desktop's keyring, then your orders, wallet and characters · the rest of eve's market code (ledger, profit basket, reprocessing) · the other desks, in the order of use |
+| **Not verified yet** | speed on a Zen 4 or Zen 5 core · behaviour on real GPUs (everything here was drawn by a software Vulkan device) · a live xcywm and xcysh session: the hooks are tested against stand-ins written to the shell's own signatures, and the shell's own loader and parser are compiled and run on what evevoid writes, but nothing has run under a real oxcyde session yet · a real EVE sign-in · **the live ESI**: this was built and checked where `esi.evetech.net` could not be reached, so the client is tested against a stand-in server and the desk is drawn from eve's own mock data. The prices in the pictures are test data, not the market |
 
 A module that is not ported opens a page that says so and links to its web version. Nothing is pretended.
 
-<p align="center"><img src="docs/art/proof.svg" alt="174 theme cases, 1688 commands, 135 paths, 4100 market cases, 42 shell actions, 10 bar lines, 47 pictures, 0 other backends" width="100%"></p>
+<p align="center"><img src="docs/art/proof.svg" alt="174 theme cases, 1,688 commands, 135 paths, 4,500 market cases, 11,713 number formats, 403 type searches, 29,085 game types, 22 ESI tests, 42 shell actions, 10 bar lines, 56 pictures, 0 other backends" width="100%"></p>
 
 ## The look
 
@@ -107,13 +107,15 @@ Both Zen builds compile and run: on an AVX-512 Intel machine each one drew a pic
 
 ## Working on it
 
-<p align="center"><img src="docs/art/architecture.svg" alt="The workspace: evo-theme, evo-core, evo-market, evo-xcy, evo-hooks, evo-ui, evevoid, and what proves each" width="100%"></p>
+<p align="center"><img src="docs/art/architecture.svg" alt="The workspace: evo-theme, evo-core, evo-market, evo-sde, evo-esi, evo-xcy, evo-hooks, evo-ui, evevoid, and what proves each" width="100%"></p>
 
 | crate | what it is |
 |---|---|
 | `evo-theme` | palettes, theme maths, the three styles, the look model. Pure: no window, no file |
-| `evo-core` | the 39 modules and the command grammar, generated from eve's own `modules.ts`. Pure |
-| `evo-market` | eve's market maths: fees and taxes by skill and standing, the order book, the depth walk that finds how many units still pay. Pure, no dependencies; checked bit for bit against eve's own `market.ts` and `depth.ts` |
+| `evo-core` | the 39 modules and the command grammar, generated from eve's own `modules.ts`, and the number formats of eve's `format.ts` (`1.23M`, `-0.2`, `4h 5m`) with JavaScript's rounding. Pure |
+| `evo-market` | eve's market maths: fees and taxes by skill and standing, the order book, the depth walk that finds how many units still pay. Pure, no dependencies; checked bit for bit against eve's own `market.ts`, `depth.ts` and the pooling of `pricing.ts` |
+| `evo-sde` | CCP's static data as the web app has it, baked into one 2.2 MB table the binary carries: types, groups, regions, systems, stations, and eve's type search. Pure |
+| `evo-esi` | the ESI market client: paged order books, history, `ETag` and `Expires` cache, back-off, a generic `User-Agent`. Blocking `ureq` on `rustls`, called from plain threads. No sign-in yet |
 | `evo-xcy` | where oxcyde's and evevoid's look files are, reading, atomic writing, the inotify watcher |
 | `evo-hooks` | the hooks above: manifest, bar line, links, one instance, xcywm's IPC, the files, and the session bus (notifications, tray, menu, badge). The shell's own loader and parser check what it writes |
 | `evo-ui` | the whole-pixel canvas and every widget, in all three styles, plus the Look page |
@@ -127,12 +129,14 @@ cargo xtask pictures   # draw the golden pictures again (look at them before you
 cargo xtask oracle     # rebuild the theme fixture from tools/oracle (xcywm-px's own code, compiled and run)
 cargo xtask modules ../eve   # rebuild the module table and its fixture from a checkout of eve
 cargo xtask market ../eve    # rebuild the market fixture: eve's own market.ts and depth.ts, executed under node
+cargo xtask sde ../eve       # rebuild the baked game data and its fixture from eve's own files
+cargo xtask esi ../eve       # rebuild the ESI stand-in's books and histories from eve's mock ESI
 cargo xtask hooks      # rebuild the shell fixture: xcysh's own manifest loader and bar parser, compiled and run
 cargo xtask vendor     # rebuild vendor/ from the registry (see vendor/README.md)
 cargo xtask art        # redraw docs/art from the real theme maths
 ```
 
-**There is no hosted CI.** The gate is the local one, and it must pass before anything goes to `main`. Parity is proved by replaying other programs' answers, not by asserting it: `tests/fixtures/theme-oracle.json` is what xcysh's own code computes, `modules-oracle.json` and `market-oracle.json` are what eve's own code answers, `shell-oracle.json` is what xcysh's own loader and parser make of evevoid's files, and the 47 pictures in `crates/evevoid/tests/snapshots` are the app itself, drawn by Vulkan and compared pixel for pixel. The gate prefers the software Vulkan device (`mesa-vulkan-lavapipe`) for them so they are the same on every machine.
+**There is no hosted CI.** The gate is the local one, and it must pass before anything goes to `main`. Parity is proved by replaying other programs' answers, not by asserting it: `tests/fixtures/theme-oracle.json` is what xcysh's own code computes, `modules-oracle.json`, `market-oracle.json`, `format-oracle.json` and `sde-oracle.json` are what eve's own code answers, `shell-oracle.json` is what xcysh's own loader and parser make of evevoid's files, and the 56 pictures in `crates/evevoid/tests/snapshots` are the app itself, drawn by Vulkan and compared pixel for pixel. The gate prefers the software Vulkan device (`mesa-vulkan-lavapipe`) for them so they are the same on every machine.
 
 The design, with its decisions and the open questions, is in [docs/DESIGN.md](docs/DESIGN.md); the reasons behind the big choices are in [docs/adr](docs/adr).
 

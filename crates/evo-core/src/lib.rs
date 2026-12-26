@@ -2,6 +2,7 @@
 //! command grammar (`MKT TRITANIUM`, `MAP JITA`), both checked against the web app's own code. The market core, the fitting engine and the
 //! rest of eve's pure logic land here in later stages, each with the same kind of parity fixture.
 
+pub mod format;
 pub mod modules;
 mod table;
 

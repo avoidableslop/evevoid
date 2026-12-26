@@ -17,6 +17,7 @@ if (!eve) {
 }
 const m = await import(pathToFileURL(join(eve, "src/lib/eve/market.ts")).href);
 const d = await import(pathToFileURL(join(eve, "src/lib/eve/depth.ts")).href);
+const f = await import(pathToFileURL(join(eve, "src/lib/fit/pricing.ts")).href);
 
 // mulberry32: a small seeded generator, so the file does not change between runs
 let state = 0x5eed1234;
@@ -115,6 +116,20 @@ out.quotes = Array.from({ length: 300 }, () => {
   return { orders: o, hist, ref, station, out: m.tickQuote(o, hist, ref, station) };
 });
 
+// ---- a book as price levels (fit/pricing.ts toBook, which the desk's own depth views are built from)
+out.to_books = Array.from({ length: 400 }, () => {
+  const n = int(0, 14), hub = 60003760;
+  const orders = Array.from({ length: n }, () => ({
+    is_buy_order: rnd() < 0.5,
+    // few distinct prices, so levels pool; the odd ones are the rows toBook has to skip
+    price: rnd() < 0.08 ? pick([0, -1, NaN, Infinity]) : pick([5, 5.5, 6, 6, 6.01, 100, 100.05, 0.01]),
+    volume_remain: rnd() < 0.08 ? pick([0, -3, NaN]) : rnd() < 0.3 ? pick([0.1, 0.2, 0.3, 1.5, 2.25]) : int(1, 500),
+    location_id: rnd() < 0.7 ? hub : pick([60008494, 1000000000001]),
+  }));
+  const station = rnd() < 0.5 ? hub : undefined;
+  return { orders, station, out: f.toBook(orders, station) };
+});
+
 // ---- depth
 const levels = (base, n, dir) => {
   const ls = [];
@@ -166,5 +181,5 @@ out.caseTotal = Object.values(out).reduce((n, v) => n + (Array.isArray(v) ? v.le
 writeFileSync(new URL("../crates/evo-market/tests/fixtures/market-oracle.json", import.meta.url), JSON.stringify(enc(out)));
 console.log(
   `market-oracle.json: ${out.fee_profiles.length} fee profiles, ${out.net_of.length} net_of, ${out.ticks.length} prices, ${out.books.length} books, ` +
-    `${out.quotes.length} quotes, ${out.walks.length} walks, ${out.trims.length} trims`,
+    `${out.quotes.length} quotes, ${out.to_books.length} level books, ${out.walks.length} walks, ${out.trims.length} trims`,
 );

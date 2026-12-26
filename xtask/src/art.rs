@@ -21,7 +21,7 @@ pub fn run(root: &Path) -> Result<(), String> {
         ("styles", styles()),
         ("themes", themes()),
         ("scope", scope()),
-        ("architecture", architecture()),
+        ("architecture", architecture(root)),
         ("proof", proof(root)),
         ("zen", zen()),
         ("divider", divider()),
@@ -765,10 +765,11 @@ fn node(s: &mut Svg, x: f32, y: f32, w: f32, h: f32, title: &str, lines: &[&str]
     }
 }
 
-fn architecture() -> String {
+fn architecture(root: &Path) -> String {
     let l = look(Kind::Terminal, "noir", false);
     let t = l.theme;
-    let (w, h) = (1280.0, 660.0);
+    let c = Counts::read(root);
+    let (w, h) = (1280.0, 780.0);
     let mut s = Svg::new(w, h);
     s.rect(0.0, 0.0, w, h, t.bg);
     s.mono(32.0, 40.0, "WORKSPACE · WHO TALKS TO WHOM · WHAT PROVES EACH PART", t.text_faint, 12.0);
@@ -777,7 +778,7 @@ fn architecture() -> String {
     let flow = |s: &mut Svg, d: &str| s.path(d, None, Some((t.red, 1.4)), "class=\"flow\" marker-end=\"url(#ar)\"");
 
     // four rows: what is true on the left, the pure crates in the middle
-    let rows = [76.0_f32, 170.0, 264.0, 358.0, 452.0];
+    let rows = [76.0_f32, 170.0, 264.0, 358.0, 452.0, 546.0];
     node(&mut s, 32.0, rows[0], 262.0, 76.0, "xcywm-px", &["theme.rs + style.rs", "compiled unchanged"], &l, 2);
     node(&mut s, 32.0, rows[1], 262.0, 76.0, "eve  modules.ts", &["src/lib/modules.ts", "executed under node"], &l, 2);
     node(&mut s, 32.0, rows[2], 262.0, 76.0, "eve  market.ts + depth.ts", &["fees, books, the depth walk", "executed under node"], &l, 2);
@@ -788,29 +789,36 @@ fn architecture() -> String {
     node(&mut s, 400.0, rows[2], 250.0, 76.0, "evo-market", &["fees · order book · depth walk", "pure: no window, no file"], &l, 0);
     node(&mut s, 400.0, rows[3], 250.0, 76.0, "evo-xcy", &["xdg paths · look files", "inotify, zero idle cost"], &l, 0);
     node(&mut s, 400.0, rows[4], 250.0, 76.0, "evo-hooks", &["launcher · bar · tray · cards", "one instance · links · IPC"], &l, 0);
+    node(&mut s, 32.0, rows[5], 262.0, 76.0, "eve  format.ts + type-search", &["numbers, pooling, the search", "executed under node"], &l, 2);
+    node(&mut s, 400.0, rows[5], 250.0, 76.0, "evo-sde · evo-esi", &["game data baked in · ESI client", "paging · cache · back-off"], &l, 0);
     node(&mut s, 750.0, rows[0], 220.0, 76.0, "evo-ui", &["whole-pixel canvas", "widgets in 3 styles"], &l, 0);
     node(&mut s, 1030.0, 170.0, 218.0, 240.0, "evevoid", &["window · command line", "home · look · modules", "xcyOS page · alerts", "wayland + vulkan"], &l, 1);
-    // proofs under the pure crates
-    s.mono(400.0, 590.0, "174 theme cases · 1,688 commands · 135 paths", t.text_dim, 12.0);
-    s.mono(400.0, 610.0, "4,100 market cases · 42 shell actions · 47 pictures", t.text_dim, 12.0);
-    s.mono(400.0, 632.0, "each one replayed on every gate", t.text_faint, 11.0);
+    // proofs under the crates
+    s.mono(400.0, 666.0, &format!("{} theme cases · {} commands · {} paths", c.theme, c.commands, c.paths), t.text_dim, 12.0);
+    s.mono(400.0, 686.0, &format!("{} market cases · {} number formats · {} type searches", c.market, c.format, c.search), t.text_dim, 12.0);
+    s.mono(400.0, 706.0, &format!("{} shell actions · {} pictures · {} ESI tests", c.shell_actions, c.pictures, c.esi_tests), t.text_dim, 12.0);
+    s.mono(400.0, 730.0, "each one replayed on every gate", t.text_faint, 11.0);
+    s.mono(400.0, 748.0, "the ESI client is tried on a stand-in, never the live API", t.text_faint, 11.0);
 
-    let c = |y: f32| y + 38.0;
+    let cy = |y: f32| y + 38.0;
     for r in [rows[0], rows[1], rows[2], rows[3]] {
-        flow(&mut s, &format!("M294 {} L400 {}", n(c(r)), n(c(r))));
+        flow(&mut s, &format!("M294 {} L400 {}", n(cy(r)), n(cy(r))));
     }
-    flow(&mut s, &format!("M650 {} L750 {}", n(c(rows[0])), n(c(rows[0]))));
-    flow(&mut s, &format!("M650 {} L690 {} L690 {} L650 {}", n(c(rows[0]) + 36.0), n(c(rows[0]) + 36.0), n(c(rows[3]) - 12.0), n(c(rows[3]) - 12.0)));
-    flow(&mut s, &format!("M970 {} L1000 {} L1000 184 L1030 184", n(c(rows[0])), n(c(rows[0]))));
-    flow(&mut s, &format!("M650 {} L1030 {}", n(c(rows[1])), n(c(rows[1]))));
-    flow(&mut s, &format!("M650 {} L1030 {}", n(c(rows[2])), n(c(rows[2]))));
-    flow(&mut s, &format!("M650 {} L1000 {} L1000 322 L1030 322", n(c(rows[3])), n(c(rows[3]))));
-    flow(&mut s, &format!("M294 {} L400 {}", n(c(rows[4])), n(c(rows[4]))));
-    flow(&mut s, &format!("M650 {} L1016 {} L1016 390 L1030 390", n(c(rows[4])), n(c(rows[4]))));
+    flow(&mut s, &format!("M650 {} L750 {}", n(cy(rows[0])), n(cy(rows[0]))));
+    flow(&mut s, &format!("M650 {} L690 {} L690 {} L650 {}", n(cy(rows[0]) + 36.0), n(cy(rows[0]) + 36.0), n(cy(rows[3]) - 12.0), n(cy(rows[3]) - 12.0)));
+    flow(&mut s, &format!("M970 {} L1000 {} L1000 184 L1030 184", n(cy(rows[0])), n(cy(rows[0]))));
+    flow(&mut s, &format!("M650 {} L1030 {}", n(cy(rows[1])), n(cy(rows[1]))));
+    flow(&mut s, &format!("M650 {} L1030 {}", n(cy(rows[2])), n(cy(rows[2]))));
+    flow(&mut s, &format!("M650 {} L1000 {} L1000 322 L1030 322", n(cy(rows[3])), n(cy(rows[3]))));
+    flow(&mut s, &format!("M294 {} L400 {}", n(cy(rows[4])), n(cy(rows[4]))));
+    flow(&mut s, &format!("M650 {} L1016 {} L1016 390 L1030 390", n(cy(rows[4])), n(cy(rows[4]))));
+    flow(&mut s, &format!("M294 {} L400 {}", n(cy(rows[5])), n(cy(rows[5]))));
+    // the data and the client join the hooks' line into evevoid
+    s.path(&format!("M650 {} L1016 {} L1016 490", n(cy(rows[5])), n(cy(rows[5]))), None, Some((t.red, 1.4)), "class=\"flow\"");
     // the arrow from evevoid down to the compositor and the shell, and back: ipc, the bus
     s.line(1139.0, 410.0, 1139.0, 480.0, t.red, 1.4, "class=\"flow\" marker-end=\"url(#ar)\"");
     node(&mut s, 1030.0, 480.0, 218.0, 78.0, "xcywm + xcysh", &["compositor · shell", "ipc socket · session bus"], &l, 2);
-    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry and market maths executed, xcysh's manifest loader and bar parser compiled unchanged, and oxcyde's style file read; evo-theme, evo-core, evo-market, evo-xcy and evo-hooks feed evo-ui and the evevoid app, which draws to xcywm and talks to xcysh.")
+    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry, market maths, number formats and type search executed, xcysh's manifest loader and bar parser compiled unchanged, and oxcyde's style file read; evo-theme, evo-core, evo-market, evo-sde, evo-esi, evo-xcy and evo-hooks feed evo-ui and the evevoid app, which draws to xcywm and talks to xcysh.")
 }
 
 // ---- proof ---------------------------------------------------------------------------------------------------------------------------
@@ -819,32 +827,93 @@ fn count(path: &Path, needle: &str) -> usize {
     fs::read_to_string(path).map_or(0, |s| s.matches(needle).count())
 }
 
+/// Every number the pictures state, read from the repository so none of them can go stale.
+struct Counts {
+    theme: usize,
+    commands: String,
+    paths: usize,
+    market: String,
+    format: String,
+    search: usize,
+    types: String,
+    shell_actions: usize,
+    bar_lines: usize,
+    pictures: usize,
+    esi_tests: usize,
+}
+
+/// 29085 -> "29,085"
+fn grouped(n: impl std::fmt::Display) -> String {
+    let d = n.to_string();
+    let mut out = String::new();
+    for (i, ch) in d.chars().enumerate() {
+        if i > 0 && (d.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+impl Counts {
+    fn read(root: &Path) -> Counts {
+        let theme = count(&root.join("crates/evo-theme/tests/fixtures/theme-oracle.json"), "\"case\":");
+        let commands = count(&root.join("crates/evo-core/tests/fixtures/modules-oracle.json"), "{\"q\":") / 2;
+        let paths = count(&root.join("crates/evo-core/tests/fixtures/modules-oracle.json"), "\"path\":");
+        let pictures = fs::read_dir(root.join("crates/evevoid/tests/snapshots"))
+            .map_or(0, |d| d.filter_map(Result::ok).filter(|e| e.path().extension().is_some_and(|x| x == "png")).count());
+        let json = |p: &str| fs::read_to_string(root.join(p)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+        let market = fs::read_to_string(root.join("crates/evo-market/tests/fixtures/market-oracle.json"))
+            .ok()
+            .and_then(|j| j.split("\"caseTotal\":").nth(1).map(|r| r.chars().take_while(char::is_ascii_digit).collect::<String>()))
+            .unwrap_or_default();
+        // every case of every list in the format fixture, not its "source" line
+        let format = json("crates/evo-core/tests/fixtures/format-oracle.json")
+            .and_then(|v| v.as_object().map(|o| o.values().filter_map(|x| x.as_array()).map(Vec::len).sum::<usize>()))
+            .unwrap_or(0);
+        let sde = json("crates/evo-sde/tests/fixtures/sde-oracle.json");
+        let search = sde.as_ref().and_then(|v| v["search"].as_array()).map_or(0, Vec::len);
+        let types = sde.as_ref().and_then(|v| v["counts"]["types"].as_u64()).unwrap_or(0);
+        let hooks = fs::read_to_string(root.join("crates/evo-hooks/tests/fixtures/shell-oracle.json")).unwrap_or_default();
+        let esi_tests = ["src/date.rs", "src/model.rs", "src/client.rs", "src/net.rs", "tests/client.rs"]
+            .iter()
+            .map(|f| count(&root.join("crates/evo-esi").join(f), "#[test]"))
+            .sum();
+        Counts {
+            theme,
+            commands: grouped(commands),
+            paths,
+            market: grouped(market),
+            format: grouped(format),
+            search,
+            types: grouped(types),
+            shell_actions: hooks.matches("\"from\":").count(),
+            bar_lines: hooks.matches("\"line\":").count(),
+            pictures,
+            esi_tests,
+        }
+    }
+}
+
 fn proof(root: &Path) -> String {
     let l = look(Kind::Modern, "noir", false);
     let t = l.theme;
-    let theme_cases = count(&root.join("crates/evo-theme/tests/fixtures/theme-oracle.json"), "\"case\":");
-    let commands = count(&root.join("crates/evo-core/tests/fixtures/modules-oracle.json"), "{\"q\":") / 2;
-    let paths = count(&root.join("crates/evo-core/tests/fixtures/modules-oracle.json"), "\"path\":");
-    let pictures = fs::read_dir(root.join("crates/evevoid/tests/snapshots"))
-        .map_or(0, |d| d.filter_map(Result::ok).filter(|e| e.path().extension().is_some_and(|x| x == "png")).count());
-    let market = fs::read_to_string(root.join("crates/evo-market/tests/fixtures/market-oracle.json"))
-        .ok()
-        .and_then(|j| j.split("\"caseTotal\":").nth(1).map(|r| r.chars().take_while(char::is_ascii_digit).collect::<String>()))
-        .unwrap_or_default();
-    let hooks = fs::read_to_string(root.join("crates/evo-hooks/tests/fixtures/shell-oracle.json")).unwrap_or_default();
-    let shell_actions = hooks.matches("\"from\":").count();
-    let bar_lines = hooks.matches("\"line\":").count();
-    let (w, h) = (1280.0, 428.0);
+    let c = Counts::read(root);
+    let (w, h) = (1280.0, 624.0);
     let mut s = Svg::new(w, h);
     s.rect(0.0, 0.0, w, h, t.bg);
     let stats = [
-        (theme_cases.to_string(), "THEME CASES", "equal to xcysh's own code"),
-        (commands.to_string(), "COMMANDS", "resolve like eve does"),
-        (paths.to_string(), "PATHS", "land where eve's land"),
-        (market, "MARKET CASES", "bit for bit with eve's maths"),
-        (shell_actions.to_string(), "SHELL ACTIONS", "loaded by xcysh's own loader"),
-        (bar_lines.to_string(), "BAR LINES", "parsed by xcysh's own parser"),
-        (pictures.to_string(), "PICTURES", "3 styles x 15 themes"),
+        (c.theme.to_string(), "THEME CASES", "equal to xcysh's own code"),
+        (c.commands.clone(), "COMMANDS", "resolve like eve does"),
+        (c.paths.to_string(), "PATHS", "land where eve's land"),
+        (c.market.clone(), "MARKET CASES", "bit for bit with eve's maths"),
+        (c.format.clone(), "NUMBER FORMATS", "print like eve prints them"),
+        (c.search.to_string(), "TYPE SEARCHES", "find what eve's search finds"),
+        (c.types.clone(), "GAME TYPES", "baked in, counted against eve's data"),
+        (c.esi_tests.to_string(), "ESI TESTS", "against a stand-in, not the live API"),
+        (c.shell_actions.to_string(), "SHELL ACTIONS", "loaded by xcysh's own loader"),
+        (c.bar_lines.to_string(), "BAR LINES", "parsed by xcysh's own parser"),
+        (c.pictures.to_string(), "PICTURES", "3 styles x 15 themes, and the desk"),
         ("0".to_string(), "OTHER BACKENDS", "in the dependency tree"),
     ];
     let cw = (w - 64.0 - 3.0 * 12.0) / 4.0;
@@ -860,7 +929,7 @@ fn proof(root: &Path) -> String {
         s.text(x + 18.0, y + 132.0, a, t.accent_text(), 10.0, MONO, "letter-spacing=\"1.5\"");
         s.text(x + 18.0, y + 154.0, b, t.text_faint, 11.0, SANS, "");
     }
-    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market cases, launcher actions and bar lines that xcysh's own code accepted, and golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
+    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market cases, number formats and type searches against eve's own code, the game types baked in, the tests of the ESI client (which runs against a stand-in), launcher actions and bar lines that xcysh's own code accepted, the golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
 }
 
 // ---- Zen ----------------------------------------------------------------------------------------------------------------------------

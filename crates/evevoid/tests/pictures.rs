@@ -3,6 +3,8 @@
 //! on every driver; a pixel that moves is a real change. Regenerate with `UPDATE_SNAPSHOTS=true cargo test -p evevoid --test pictures`
 //! and look at the result before committing it.
 
+mod common;
+
 use egui_kittest::{Harness, SnapshotResults, kittest::Queryable};
 use evevoid::{App, View, app::Options};
 use evo_theme::backdrop::Mode;
@@ -30,6 +32,8 @@ fn sized(s: Settings, view: Option<View>, background: Option<bool>, size: (f32, 
         snapshot: Some(evevoid::xcyos::Snapshot::sample()),
         background,
         clock: Some(evo_theme::backdrop::STILL_SECS),
+        // the market desk reads from a stand-in, never from the network
+        market: Some(common::sample_feed()),
         ..Options::default()
     };
     let app = App::new(&egui::Context::default(), opts);
