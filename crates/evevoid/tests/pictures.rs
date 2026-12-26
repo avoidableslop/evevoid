@@ -5,6 +5,7 @@
 
 use egui_kittest::{Harness, SnapshotResults, kittest::Queryable};
 use evevoid::{App, View, app::Options};
+use evo_theme::backdrop::Mode;
 use evo_theme::{Kind, Settings};
 
 const SIZE: (f32, f32) = (960.0, 600.0);
@@ -14,8 +15,25 @@ fn settings(kind: Kind, theme: &str, light: bool) -> Settings {
 }
 
 fn harness(s: Settings, view: Option<View>) -> Harness<'static, App> {
-    let app = App::new(&egui::Context::default(), Options { fixed: Some(s), view, snapshot: Some(evevoid::xcyos::Snapshot::sample()), ..Options::default() });
-    Harness::builder().with_size(egui::vec2(SIZE.0, SIZE.1)).with_pixels_per_point(1.0).wgpu().build_ui_state(|ui, app| app.show(ui), app)
+    harness_with(s, view, None)
+}
+
+/// the scene stands at one moment of its clock, so a picture is the same picture every time
+fn harness_with(s: Settings, view: Option<View>, background: Option<bool>) -> Harness<'static, App> {
+    sized(s, view, background, SIZE)
+}
+
+fn sized(s: Settings, view: Option<View>, background: Option<bool>, size: (f32, f32)) -> Harness<'static, App> {
+    let opts = Options {
+        fixed: Some(s),
+        view,
+        snapshot: Some(evevoid::xcyos::Snapshot::sample()),
+        background,
+        clock: Some(evo_theme::backdrop::STILL_SECS),
+        ..Options::default()
+    };
+    let app = App::new(&egui::Context::default(), opts);
+    Harness::builder().with_size(egui::vec2(size.0, size.1)).with_pixels_per_point(1.0).wgpu().build_ui_state(|ui, app| app.show(ui), app)
 }
 
 fn name(kind: Kind, theme: &str, light: bool, page: &str) -> String {
@@ -44,6 +62,64 @@ fn every_page_in_every_style() {
         shoot(&mut r, kind, "noir", false, "module", Some(market()));
     }
     r.unwrap();
+}
+
+#[test]
+fn the_background_off_is_the_solid_look_in_every_style() {
+    let mut r = SnapshotResults::new();
+    for kind in Kind::ALL {
+        for (page, view) in [("home", None), ("look", Some(View::Look))] {
+            let mut h = harness_with(settings(kind, "noir", false), view, Some(false));
+            h.run();
+            assert_eq!(h.state().backdrop_mode(), Mode::Off);
+            h.snapshot(format!("{}-nobg", name(kind, "noir", false, page)));
+            r.extend_harness(&mut h);
+        }
+    }
+    r.unwrap();
+}
+
+#[test]
+fn the_background_follows_the_switch_the_command_and_oxcydes_settings() {
+    // tall, so that the whole Look page is on the screen and every control can be reached
+    let mut h = sized(settings(Kind::Modern, "noir", false), None, None, (960.0, 1700.0));
+    h.run();
+    assert_eq!(h.state().backdrop_mode(), Mode::Live, "on until it is said it is not");
+    // the command line: BG OFF
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
+    h.event(egui::Event::Text("BG OFF".into()));
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert_eq!(h.state().backdrop_mode(), Mode::Off, "BG OFF switched it off");
+    assert!(matches!(h.state().view(), View::Home), "and it is not a page: the view stays");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
+    h.event(egui::Event::Text("BG".into()));
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert_eq!(h.state().backdrop_mode(), Mode::Live, "BG alone flips it");
+    // the switch on the Look page
+    h.state_mut().set_view(View::Look);
+    h.run();
+    h.get_by_label("Animated background").click();
+    h.run();
+    assert_eq!(h.state().backdrop_mode(), Mode::Off, "the toggle of the page");
+    h.get_by_label("Animated background").click();
+    h.run();
+    assert_eq!(h.state().backdrop_mode(), Mode::Live);
+    // what oxcyde's settings allow
+    for (s, want) in [
+        (Settings { lite: true, ..Settings::default() }, Mode::Off),
+        (Settings { reduce_motion: true, ..Settings::default() }, Mode::Still),
+        (Settings { animations: false, ..Settings::default() }, Mode::Still),
+    ] {
+        let mut h = harness(s, None);
+        h.run();
+        assert_eq!(h.state().backdrop_mode(), want);
+    }
 }
 
 #[test]

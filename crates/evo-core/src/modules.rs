@@ -89,6 +89,62 @@ pub fn app_page(raw: &str) -> Option<AppPage> {
     }
 }
 
+/// how a switch is thrown
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Switch {
+    On,
+    Off,
+    Toggle,
+}
+
+impl Switch {
+    /// the state after it is thrown
+    pub fn apply(self, now: bool) -> bool {
+        match self {
+            Switch::On => true,
+            Switch::Off => false,
+            Switch::Toggle => !now,
+        }
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Switch::On => "on",
+            Switch::Off => "off",
+            Switch::Toggle => "toggle",
+        }
+    }
+
+    pub fn of(word: &str) -> Option<Switch> {
+        match word.to_uppercase().as_str() {
+            "ON" | "1" | "TRUE" | "YES" => Some(Switch::On),
+            "OFF" | "0" | "FALSE" | "NO" => Some(Switch::Off),
+            "TOGGLE" | "FLIP" => Some(Switch::Toggle),
+            _ => None,
+        }
+    }
+}
+
+/// something a typed command does to the app instead of showing a page
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppAction {
+    /// the animated backdrop: `BG`, `BG ON`, `BACKGROUND OFF`; with no word it flips
+    Background(Switch),
+}
+
+/// the action a typed command is, when it is exactly one: a first word and at most one more, which has to be a switch
+pub fn app_action(raw: &str) -> Option<AppAction> {
+    let parts = words(raw);
+    match parts[0].to_uppercase().as_str() {
+        "BG" | "BACKGROUND" | "BACKDROP" => match parts.len() {
+            1 => Some(AppAction::Background(Switch::Toggle)),
+            2 => Switch::of(parts[1]).map(AppAction::Background),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// the modules a half-typed command could mean, best first: an exact code or alias, then prefixes, then names
 pub fn search_modules(raw: &str) -> Vec<&'static Module> {
     let q = raw.trim().to_uppercase();
@@ -150,6 +206,33 @@ mod tests {
         assert_eq!(app_page("xcyos"), Some(AppPage::Xcyos));
         assert_eq!(app_page("MKT TRITANIUM"), None);
         assert_eq!(app_page(""), None);
+    }
+
+    #[test]
+    fn a_background_command_is_a_word_and_at_most_one_switch() {
+        use AppAction::Background as Bg;
+        assert_eq!(app_action("bg"), Some(Bg(Switch::Toggle)));
+        assert_eq!(app_action("  BG   on "), Some(Bg(Switch::On)));
+        assert_eq!(app_action("background off"), Some(Bg(Switch::Off)));
+        assert_eq!(app_action("Backdrop toggle"), Some(Bg(Switch::Toggle)));
+        assert_eq!(app_action("bg 1"), Some(Bg(Switch::On)));
+        assert_eq!(app_action("bg 0"), Some(Bg(Switch::Off)));
+        assert_eq!(app_action("bg maybe"), None, "a word that is no switch is no command");
+        assert_eq!(app_action("bg on please"), None, "nor is one with more words than it takes");
+        assert_eq!(app_action("bgx"), None);
+        assert_eq!(app_action("MKT"), None);
+        assert_eq!(app_action(""), None);
+        for (sw, now, then) in [
+            (Switch::On, false, true),
+            (Switch::On, true, true),
+            (Switch::Off, true, false),
+            (Switch::Off, false, false),
+            (Switch::Toggle, true, false),
+            (Switch::Toggle, false, true),
+        ] {
+            assert_eq!(sw.apply(now), then, "{sw:?} on {now}");
+        }
+        assert!(["on", "off", "toggle"].iter().all(|w| Switch::of(w).is_some_and(|s| s.word() == *w)), "the words round-trip");
         for w in ["LOOK", "THEME", "STYLE", "SETTINGS", "PREFS", "XCYOS", "HOOKS", "INTEGRATION"] {
             assert!(MODULES.iter().all(|m| m.code != w && !m.aliases.contains(&w)), "{w} is a module's code or alias");
         }

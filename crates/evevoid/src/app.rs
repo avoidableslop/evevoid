@@ -7,11 +7,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use egui::{Align, Context, Frame, Id, Key, Layout, Margin, Modifiers, ScrollArea, Sense, Ui, UiBuilder, vec2};
-use evo_core::{AppPage, MODULES, Module, app_page, resolve_command, search_modules};
+use evo_core::{AppAction, AppPage, MODULES, Module, Switch, app_action, app_page, resolve_command, search_modules};
+use evo_theme::backdrop::Mode;
 use evo_theme::{Look, Settings};
 use evo_ui::cv::{BoxStyle, Cv, r};
 use evo_ui::widgets::{self, Tone, galley, label_galley};
-use evo_ui::{Skin, look_page};
+use evo_ui::{Backdrop, Skin, look_page};
 use evo_xcy::{Source, Store, Watcher};
 
 use crate::xcyos::{self, Act, Hooks};
@@ -42,6 +43,7 @@ pub fn view_of(command: &str) -> Option<View> {
 enum Hit {
     Look,
     Xcyos,
+    Background,
     Module(&'static Module),
 }
 
@@ -55,6 +57,10 @@ pub struct Options {
     pub launch: Option<xcyos::Launch>,
     /// what the xcyOS page shows instead of asking the system (pictures and tests)
     pub snapshot: Option<xcyos::Snapshot>,
+    /// the backdrop is wanted or not, whatever the person's file says
+    pub background: Option<bool>,
+    /// the scene stands at this second of its clock and nothing wakes the window (pictures and tests); `None` is the clock of the window
+    pub clock: Option<f64>,
 }
 
 pub struct App {
@@ -75,6 +81,8 @@ pub struct App {
     save_at: Option<Instant>,
     hooks: Option<Hooks>,
     snapshot: Option<xcyos::Snapshot>,
+    backdrop: Backdrop,
+    clock: Option<f64>,
 }
 
 impl App {
@@ -109,7 +117,12 @@ impl App {
             save_at: None,
             hooks: if fixed { None } else { opts.launch.map(|l| Hooks::new(ctx, l)) },
             snapshot: opts.snapshot,
+            backdrop: Backdrop::default(),
+            clock: opts.clock,
         };
+        if let Some(b) = opts.background {
+            app.store.background = b;
+        }
         match opts.fixed {
             Some(s) => {
                 app.settings = s;
@@ -129,6 +142,11 @@ impl App {
     /// the settings in force (what the Look page edits)
     pub fn settings(&self) -> &Settings {
         &self.settings
+    }
+
+    /// whether the backdrop is drawn and whether it moves: what the person wants, within what oxcyde's settings allow
+    pub fn backdrop_mode(&self) -> Mode {
+        Mode::resolve(self.store.background, &self.settings)
     }
 
     pub fn view(&self) -> &View {
@@ -178,13 +196,30 @@ impl App {
         if ["XCYOS", "HOOKS", "INTEGRATION"].iter().any(|w| w.starts_with(code)) {
             v.push(Hit::Xcyos);
         }
+        if ["BG", "BACKGROUND", "BACKDROP"].iter().any(|w| w.starts_with(code)) {
+            v.push(Hit::Background);
+        }
         v.extend(search_modules(&self.cmd).into_iter().take(8).map(Hit::Module));
         v.truncate(8);
         v
     }
 
+    /// throws the switch of the animated backdrop; the choice is kept with the others
+    fn set_background(&mut self, ctx: &Context, sw: Switch) {
+        let now = sw.apply(self.store.background);
+        if now != self.store.background {
+            self.store.background = now;
+            self.save_soon(ctx);
+        }
+        ctx.request_repaint();
+    }
+
     /// runs what was typed; false when it means nothing
-    fn run(&mut self, raw: &str) -> bool {
+    fn run(&mut self, ctx: &Context, raw: &str) -> bool {
+        if let Some(AppAction::Background(sw)) = app_action(raw) {
+            self.set_background(ctx, sw);
+            return true;
+        }
         match app_page(raw) {
             Some(AppPage::Look) => {
                 self.view = View::Look;
@@ -209,10 +244,14 @@ impl App {
         }
     }
 
-    fn go_hit(&mut self, h: Hit) {
+    fn go_hit(&mut self, ctx: &Context, h: Hit) {
         self.view = match h {
             Hit::Look => View::Look,
             Hit::Xcyos => View::Xcyos,
+            Hit::Background => {
+                self.set_background(ctx, Switch::Toggle);
+                return;
+            }
             Hit::Module(m) if m.code == "HOME" => View::Home,
             Hit::Module(m) => View::Module(m, String::new()),
         };
@@ -232,10 +271,16 @@ impl App {
         if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K)) {
             self.cmd_focus = true;
         }
+        // first, so everything else of the frame is drawn over it; a fixed clock is a picture, which nothing wakes
+        let mode = self.backdrop_mode();
+        let secs = self.clock.unwrap_or_else(|| ctx.input(|i| i.time));
+        self.backdrop.paint(&ctx, &self.look, mode, secs, self.clock.is_none(), self.view != View::Home);
         self.bar(ui);
         self.footer(ui);
         let t = self.look.theme;
-        egui::CentralPanel::default().frame(Frame::NONE.fill(evo_ui::cv::col(t.bg))).show(ui, |ui| {
+        // the backdrop paints the floor itself; without it the body does
+        let floor = if mode == Mode::Off { Frame::NONE.fill(evo_ui::cv::col(t.bg)) } else { Frame::NONE };
+        egui::CentralPanel::default().frame(floor).show(ui, |ui| {
             ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 let side = ((ui.available_width() - PAGE_MAX) / 2.0).max(16.0);
                 Frame::new().inner_margin(Margin { left: side as i8, right: side as i8, top: 16, bottom: 24 }).show(ui, |ui| self.body(ui));
@@ -253,7 +298,8 @@ impl App {
             View::Xcyos => self.xcyos_page(ui),
         }
         if let Some(m) = go {
-            self.go_hit(Hit::Module(m));
+            let ctx = ui.ctx().clone();
+            self.go_hit(&ctx, Hit::Module(m));
         }
     }
 
@@ -270,7 +316,7 @@ impl App {
         for a in acts {
             match a {
                 Act::Open(c) => {
-                    if !self.run(&c) {
+                    if !self.run(ctx, &c) {
                         self.notice = Some(format!("no command called {c:?}"));
                     }
                 }
@@ -296,7 +342,15 @@ impl App {
         let mut s = self.settings.clone();
         let mut follow = self.store.follow;
         let present = self.oxcyde_present && !self.fixed;
-        let out = look_page::show(ui, &mut s, present.then_some(&mut follow), &mut self.hex);
+        let mut background = self.store.background;
+        let secs = self.clock.unwrap_or_else(|| ui.ctx().input(|i| i.time));
+        let bg = look_page::Background { on: &mut background, secs, frozen: self.clock.is_some() };
+        let out = look_page::show(ui, &mut s, present.then_some(&mut follow), bg, &mut self.hex);
+        if out.background_toggled {
+            // evevoid's own, like following: it leaves what oxcyde's files say alone
+            self.store.background = background;
+            self.save_soon(ui.ctx());
+        }
         if out.follow_toggled {
             if follow {
                 self.store.follow = true;
@@ -323,7 +377,7 @@ impl App {
         egui::Panel::top("bar").frame(Frame::NONE).exact_size(46.0).show(ui, |ui| {
             let rect = ui.max_rect();
             let mut cv = Cv::new(&self.look, ppp);
-            cv.fill(rect, t.panel);
+            cv.fill(rect, evo_ui::backdrop::plate(ui.ctx(), t.panel, evo_ui::backdrop::BAR));
             cv.fill(r(rect.min.x, rect.max.y - 1.0, rect.width(), 1.0), t.border);
             ui.painter().add(cv.finish());
             let inner = rect.shrink2(vec2(14.0, 8.0));
@@ -339,7 +393,7 @@ impl App {
                             View::Look | View::Xcyos => false,
                         };
                         if widgets::button(ui, m.code, Tone::Ghost, on, true).clicked() {
-                            self.go_hit(Hit::Module(m));
+                            self.go_hit(ui.ctx(), Hit::Module(m));
                         }
                     }
                 }
@@ -414,12 +468,13 @@ impl App {
             let typed = self.cmd.clone();
             // the row picked with the arrows wins; otherwise what was typed is taken as a command
             let picked = hits.get(self.sel).copied().filter(|_| self.sel > 0);
+            let ctx = ui.ctx().clone();
             let ok = match picked {
                 Some(h) => {
-                    self.go_hit(h);
+                    self.go_hit(&ctx, h);
                     true
                 }
-                None => self.run(&typed) || hits.first().map(|h| self.go_hit(*h)).is_some(),
+                None => self.run(&ctx, &typed) || hits.first().map(|h| self.go_hit(&ctx, *h)).is_some(),
             };
             if ok {
                 self.cmd.clear();
@@ -464,6 +519,7 @@ impl App {
                 let (code, name) = match hit {
                     Hit::Look => ("LOOK", "Look: style, theme, dark or light".to_string()),
                     Hit::Xcyos => ("XCYOS", "xcyOS integration: launcher, bar, tray, notifications".to_string()),
+                    Hit::Background => ("BG", format!("Background: {}  ·  Enter flips it", self.backdrop_mode().word())),
                     Hit::Module(m) => (m.code, format!("{}  ·  {}", m.name, m.desc)),
                 };
                 let g = galley(ui, code, &sk.faces.body, t.accent_text());
@@ -478,7 +534,7 @@ impl App {
             }
         });
         if let Some(h) = clicked {
-            self.go_hit(h);
+            self.go_hit(ctx, h);
             self.cmd.clear();
             ctx.memory_mut(|m| m.surrender_focus(id));
         }
@@ -491,7 +547,7 @@ impl App {
         egui::Panel::bottom("foot").frame(Frame::NONE).exact_size(26.0).show(ui, |ui| {
             let rect = ui.max_rect();
             let mut cv = Cv::new(&sk.look, ppp);
-            cv.fill(rect, t.panel);
+            cv.fill(rect, evo_ui::backdrop::plate(ui.ctx(), t.panel, evo_ui::backdrop::BAR));
             cv.fill(r(rect.min.x, rect.min.y, rect.width(), 1.0), t.border);
             let side = if self.look.light { "light" } else { "dark" };
             let theme = if self.look.palette.is_empty() { "own accent".to_string() } else { self.look.palette.clone() };
@@ -499,7 +555,15 @@ impl App {
                 Source::Oxcyde => "following oxcyde",
                 Source::Own => "own look",
             };
-            let left = format!("evevoid {}  ·  {}  ·  {}  ·  {}  ·  {}", env!("CARGO_PKG_VERSION"), self.look.style.kind.id(), theme, side, src);
+            let left = format!(
+                "evevoid {}  ·  {}  ·  {}  ·  {}  ·  {}  ·  background {}",
+                env!("CARGO_PKG_VERSION"),
+                self.look.style.kind.id(),
+                theme,
+                side,
+                src,
+                self.backdrop_mode().word()
+            );
             let g = galley(ui, &left, &sk.faces.small, t.text_faint);
             widgets::text_mid(&mut cv, g, rect.min.x + 14.0, rect);
             let right = self.notice.clone().unwrap_or_else(|| "Ctrl+K  command".to_string());

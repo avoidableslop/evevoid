@@ -3,6 +3,7 @@
 //! preview: the style cards are drawn in their styles and the theme swatches in their colours.
 
 use egui::{Id, Response, Sense, Ui, vec2};
+use evo_theme::backdrop::{self, Mode};
 use evo_theme::theme::parse_hex;
 use evo_theme::{C, Kind, Look, PRESETS, Settings};
 
@@ -17,6 +18,17 @@ pub struct Outcome {
     pub edited: bool,
     /// the follow-oxcyde switch was flipped (its new value is the one in the argument)
     pub follow_toggled: bool,
+    /// the background switch was flipped (its new value is the one in the argument)
+    pub background_toggled: bool,
+}
+
+/// what the page needs to know of the animated background, and where it is switched
+pub struct Background<'a> {
+    pub on: &'a mut bool,
+    /// seconds on the clock of the window: the previews move with it
+    pub secs: f64,
+    /// the previews hold still: a picture is being taken, and nothing may move
+    pub frozen: bool,
 }
 
 fn capital(s: &str) -> String {
@@ -101,6 +113,31 @@ fn swatch(ui: &mut Ui, size: egui::Vec2, id: &str, current: &Settings, selected:
     resp
 }
 
+/// a window onto what one style puts behind its panels, drawn in that style with the theme in force
+fn scene_card(ui: &mut Ui, size: egui::Vec2, kind: Kind, current: &Settings, mode: Mode, secs: f64, selected: bool) {
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{} background", kind.id())));
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    let pv = Look::build(&Settings { kind, ..current.clone() }, None);
+    let t = pv.theme;
+    let faces = crate::fonts::faces(kind);
+    let here = Skin::get(ui.ctx()).look.theme;
+    let mut cv = Cv::new(&pv, ui.ctx().pixels_per_point());
+    cv.pxbox(rect, &BoxStyle::new(t.bg, if selected { here.red } else { here.border }).shadow(0.0));
+    ui.painter().add(cv.finish());
+    let inner = rect.shrink(3.0);
+    let tick = if mode == Mode::Live { backdrop::tick_at(secs, current.anim_speed) } else { backdrop::still_tick() };
+    crate::backdrop::tile(ui.painter(), inner, &pv, tick);
+    let mut cv = Cv::new(&pv, ui.ctx().pixels_per_point());
+    let g = galley(ui, kind.id(), &faces.small, if selected { t.accent_text() } else { t.text_dim });
+    let label = r(inner.min.x + 6.0, inner.max.y - 22.0, g.size().x + 14.0, 18.0);
+    cv.fill(label, t.panel);
+    text_mid(&mut cv, g, label.min.x + 7.0, label);
+    ui.painter().add(cv.finish());
+}
+
 fn grid<'a>(ui: &mut Ui, n: usize, columns: usize, cell_h: f32, mut item: impl FnMut(&mut Ui, usize, egui::Vec2) + 'a) {
     let gap = 8.0;
     let w = (ui.available_width() - gap * (columns as f32 - 1.0)) / columns as f32;
@@ -120,7 +157,7 @@ fn grid<'a>(ui: &mut Ui, n: usize, columns: usize, cell_h: f32, mut item: impl F
 
 /// the whole page. `follow` is `Some` when oxcyde has written a look: the person can follow it or keep their own.
 /// `hex` is the buffer of the accent field, which the caller keeps between frames.
-pub fn show(ui: &mut Ui, s: &mut Settings, follow: Option<&mut bool>, hex: &mut String) -> Outcome {
+pub fn show(ui: &mut Ui, s: &mut Settings, follow: Option<&mut bool>, bg: Background, hex: &mut String) -> Outcome {
     let sk = Skin::get(ui.ctx());
     let t = sk.look.theme;
     let mut out = Outcome::default();
@@ -230,6 +267,31 @@ pub fn show(ui: &mut Ui, s: &mut Settings, follow: Option<&mut bool>, hex: &mut 
                 }
                 out.edited = true;
             }
+        }
+    });
+
+    widgets::panel(ui, false, |ui| {
+        widgets::section(ui, "background");
+        let mode = Mode::resolve(*bg.on, s);
+        let hint = match (mode, *bg.on) {
+            (Mode::Live, _) => "a slow field of drifting glyphs behind the glass panels, as on eve.xcy.cx; it stops while the window is not in focus",
+            (Mode::Still, _) => "standing still: animations are off, so the field is one frame",
+            (Mode::Off, true) => "off for now: oxcyde's lite look draws no background",
+            (Mode::Off, false) => "off: nothing is drawn, and nothing wakes the window",
+        };
+        let mut on = *bg.on;
+        if widgets::toggle(ui, &mut on, "Animated background", hint).changed() {
+            *bg.on = on;
+            out.background_toggled = true;
+        }
+        grid(ui, Kind::ALL.len(), Kind::ALL.len(), 118.0, |ui, i, size| {
+            let k = Kind::ALL[i];
+            // an off or frozen backdrop is shown as the frame it would stand on
+            let shown = if mode == Mode::Off || bg.frozen { Mode::Still } else { mode };
+            scene_card(ui, size, k, s, shown, bg.secs, s.kind == k && mode != Mode::Off);
+        });
+        if mode == Mode::Live && !bg.frozen {
+            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(backdrop::next_in(bg.secs, s.anim_speed).max(0.001)));
         }
     });
     out

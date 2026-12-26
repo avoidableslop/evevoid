@@ -792,7 +792,7 @@ fn architecture() -> String {
     node(&mut s, 1030.0, 170.0, 218.0, 240.0, "evevoid", &["window · command line", "home · look · modules", "xcyOS page · alerts", "wayland + vulkan"], &l, 1);
     // proofs under the pure crates
     s.mono(400.0, 590.0, "174 theme cases · 1,688 commands · 135 paths", t.text_dim, 12.0);
-    s.mono(400.0, 610.0, "4,100 market cases · 41 shell actions · 41 pictures", t.text_dim, 12.0);
+    s.mono(400.0, 610.0, "4,100 market cases · 42 shell actions · 47 pictures", t.text_dim, 12.0);
     s.mono(400.0, 632.0, "each one replayed on every gate", t.text_faint, 11.0);
 
     let c = |y: f32| y + 38.0;

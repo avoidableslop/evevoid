@@ -4,9 +4,10 @@
 //! evevoid [TARGET]                 open the window (or hand TARGET to the one that is open)
 //! evevoid open TARGET              the same, spelled out (the desktop entry's actions use it)
 //! evevoid bar                      print one line for xcysh's bar and widgets, and exit
+//! evevoid bg [on|off|toggle]       the animated backdrop: the open window is told, else the choice is written for the next start
 //! evevoid hooks install [--autostart] | remove | doctor | print WHAT
 //! evevoid notify SUMMARY [BODY] [--urgency low|normal|critical] [--progress N]
-//! evevoid --shot FILE [--view V] [--style S] [--theme T] [--light] [--size WxH]
+//! evevoid --shot FILE [--view V] [--style S] [--theme T] [--light] [--size WxH] [--bg on|off] [--at SECONDS]
 //! ```
 //!
 //! TARGET is a command (`MKT TRITANIUM`), an `evevoid://` link or a page of eve.xcy.cx: the same three spellings `evo_hooks::link` reads.
@@ -14,6 +15,7 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
+use evo_core::Switch;
 use evo_hooks::bus::{Bus, Event, Note, Req, Tray, Urgency};
 use evo_hooks::files::{self, Dirs, Outcome, Presence};
 use evo_hooks::{bar, instance, link, manifest, xcywm};
@@ -21,9 +23,10 @@ use evo_hooks::{bar, instance, link, manifest, xcywm};
 pub const USAGE: &str = "evevoid [TARGET]            open the window, or hand TARGET (MKT TRITANIUM, evevoid://open/MAP, an eve.xcy.cx page) to the open one
 evevoid open TARGET         the same
 evevoid bar                 one line for xcysh's bar and widgets
+evevoid bg [on|off|toggle]  the animated backdrop (the open window is told; else it is written for the next start)
 evevoid hooks install [--autostart] | remove | doctor | print manifest|script|desktop|autostart|window-rule|bar
 evevoid notify SUMMARY [BODY] [--urgency low|normal|critical] [--progress N]
-evevoid --shot FILE [--view home|look|xcyos|CODE] [--style S] [--theme T] [--light] [--size WxH]
+evevoid --shot FILE [--view home|look|xcyos|CODE] [--style S] [--theme T] [--light] [--size WxH] [--bg on|off] [--at SECONDS]
 evevoid --version";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -34,6 +37,10 @@ pub struct Gui {
     pub theme: Option<String>,
     pub light: bool,
     pub size: (f32, f32),
+    /// `--bg`: the backdrop on or off whatever the person's file says (for pictures)
+    pub background: Option<bool>,
+    /// `--at`: the second of the scene's clock to stand at, which stops it moving (for pictures)
+    pub at: Option<f64>,
     /// a command or link to open at start (already checked: the app understands it)
     pub target: Option<String>,
 }
@@ -60,6 +67,7 @@ pub enum HooksCmd {
 pub enum Cmd {
     Gui(Gui),
     Bar,
+    Background(Switch),
     Hooks(HooksCmd),
     Notify { summary: String, body: String, urgency: Urgency, progress: Option<u8> },
     Version,
@@ -82,6 +90,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cmd, String> {
         Some("--help" | "-h" | "help") => return Ok(Cmd::Help),
         Some("--version" | "-V" | "version") => return Ok(Cmd::Version),
         Some("bar") if args.len() == 1 => return Ok(Cmd::Bar),
+        Some("bg" | "background") if args.len() <= 2 => {
+            let word = args.get(1).map(String::as_str).unwrap_or("toggle");
+            return Switch::of(word).map(Cmd::Background).ok_or_else(|| format!("evevoid bg: {word:?} is not on, off or toggle"));
+        }
         Some("open") => {
             return match target_of(rest(1))? {
                 Some(t) => Ok(Cmd::Gui(Gui { target: Some(t), ..gui_default() })),
@@ -103,6 +115,14 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cmd, String> {
             "--style" => g.style = Some(val("modern, terminal or pixel")?),
             "--theme" => g.theme = Some(val("a theme name")?),
             "--light" => g.light = true,
+            "--bg" => {
+                g.background = match Switch::of(&val("on or off")?) {
+                    Some(Switch::On) => Some(true),
+                    Some(Switch::Off) => Some(false),
+                    _ => return Err("--bg is on or off".into()),
+                }
+            }
+            "--at" => g.at = Some(val("seconds")?.parse::<f64>().ok().filter(|s| s.is_finite() && *s >= 0.0).ok_or("--at is a number of seconds, 0 or more")?),
             "--size" => {
                 let s = val("WxH")?;
                 let (w, h) = s.split_once('x').ok_or("--size is WIDTHxHEIGHT")?;
@@ -117,7 +137,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cmd, String> {
 }
 
 fn gui_default() -> Gui {
-    Gui { shot: None, view: None, style: None, theme: None, light: false, size: (1180.0, 760.0), target: None }
+    Gui { shot: None, view: None, style: None, theme: None, light: false, size: (1180.0, 760.0), background: None, at: None, target: None }
 }
 
 fn hooks(args: &[String]) -> Result<Cmd, String> {
@@ -170,6 +190,42 @@ fn notify(rest: &[String]) -> Result<Cmd, String> {
     Ok(Cmd::Notify { summary, body, urgency, progress })
 }
 
+/// The backdrop switch from outside. The open window is told and changes at once (it keeps the choice itself); with none open the choice
+/// is written to the file the next start reads, and nothing else in it changes.
+fn background(sw: Switch, look: &std::path::Path, runtime: Option<&std::path::Path>, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    if let Some(dir) = runtime.filter(|d| instance::running(d)) {
+        let req = instance::Request { command: Some(format!("bg {}", sw.word())) };
+        match instance::claim(dir, &req, |_| {}) {
+            instance::Claim::Handed => {
+                let _ = writeln!(out, "told the open window: background {}", sw.word());
+                return 0;
+            }
+            // it ended between the look and the knock: this start is not to become evevoid, only to write the choice
+            instance::Claim::First(p) => drop(p),
+            instance::Claim::Unavailable(_) => {}
+        }
+    }
+    let mut store = evo_xcy::Store::from_value(std::fs::read_to_string(look).ok().and_then(|t| serde_json::from_str(&t).ok()).as_ref());
+    store.background = sw.apply(store.background);
+    let text = match serde_json::to_string_pretty(&store.to_value()) {
+        Ok(t) => t + "\n",
+        Err(e) => {
+            let _ = writeln!(err, "evevoid bg: {e}");
+            return 1;
+        }
+    };
+    match evo_xcy::paths::write_atomic(look, &text) {
+        Ok(()) => {
+            let _ = writeln!(out, "background {}; no window is open, so the next start has it", if store.background { "on" } else { "off" });
+            0
+        }
+        Err(e) => {
+            let _ = writeln!(err, "evevoid bg: {}: {e}", look.display());
+            1
+        }
+    }
+}
+
 /// everything that is not the window; returns the exit code
 pub fn run(cmd: &Cmd, dirs: &Dirs, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     match cmd {
@@ -185,6 +241,7 @@ pub fn run(cmd: &Cmd, dirs: &Dirs, out: &mut dyn Write, err: &mut dyn Write) -> 
             let _ = writeln!(out, "{}", bar::line(bar::now_unix()).json());
             0
         }
+        Cmd::Background(sw) => background(*sw, &evo_xcy::paths::own_look(), instance::runtime_dir().as_deref(), out, err),
         Cmd::Hooks(HooksCmd::Print(w)) => {
             let text = match w {
                 What::Manifest => manifest::text(),
@@ -422,5 +479,73 @@ mod tests {
         assert_eq!(b.matches('\n').count(), 1, "one line");
         let (_, v, _) = go(&Cmd::Version, &d);
         assert_eq!(v, format!("evevoid {}\n", env!("CARGO_PKG_VERSION")));
+    }
+
+    #[test]
+    fn bg_is_a_switch_and_nothing_else() {
+        assert_eq!(p(&["bg"]), Ok(Cmd::Background(Switch::Toggle)), "alone it flips");
+        assert_eq!(p(&["bg", "on"]), Ok(Cmd::Background(Switch::On)));
+        assert_eq!(p(&["background", "off"]), Ok(Cmd::Background(Switch::Off)));
+        assert_eq!(p(&["bg", "toggle"]), Ok(Cmd::Background(Switch::Toggle)));
+        assert!(p(&["bg", "maybe"]).unwrap_err().contains("not on, off or toggle"));
+        assert!(p(&["bg", "on", "now"]).is_err(), "more words are not the switch, and are no command either");
+        let g = gui(&["--shot", "a.png", "--bg", "off", "--at", "12.5"]);
+        assert_eq!((g.background, g.at), (Some(false), Some(12.5)));
+        assert_eq!(gui(&["--bg", "on"]).background, Some(true));
+        assert!(p(&["--bg", "toggle"]).is_err() && p(&["--bg", "perhaps"]).is_err() && p(&["--bg"]).is_err());
+        assert!(p(&["--at", "-1"]).is_err() && p(&["--at", "soon"]).is_err() && p(&["--at", "inf"]).is_err());
+        assert_eq!(gui(&[]).background, None, "nothing asked, nothing forced");
+        // a link can open a page but cannot throw a switch: the page of eve.xcy.cx cannot change the person's settings
+        assert!(p(&["evevoid://open/bg%20off"]).is_err());
+        assert!(p(&["open", "bg", "off"]).is_err());
+    }
+
+    #[test]
+    fn with_no_window_open_bg_writes_the_choice_and_only_the_choice() {
+        let d = tempfile::tempdir().unwrap();
+        let look = d.path().join("evevoid").join("look.json");
+        let run = |sw| {
+            let (mut o, mut e) = (Vec::new(), Vec::new());
+            let code = background(sw, &look, None, &mut o, &mut e);
+            (code, String::from_utf8(o).unwrap(), String::from_utf8(e).unwrap())
+        };
+        let (code, out, _) = run(Switch::Off);
+        assert_eq!(code, 0);
+        assert!(out.contains("background off") && out.contains("next start"), "{out}");
+        let stored = evo_xcy::Store::from_value(serde_json::from_str(&std::fs::read_to_string(&look).unwrap()).ok().as_ref());
+        assert!(!stored.background && stored.follow, "the switch moved and following did not");
+        // a choice of the look made in between survives the next switch
+        let mut s = stored.clone();
+        s.own.palette = "moss".into();
+        s.follow = false;
+        std::fs::write(&look, serde_json::to_string(&s.to_value()).unwrap()).unwrap();
+        let (_, out, _) = run(Switch::Toggle);
+        assert!(out.contains("background on"), "{out}");
+        let after = evo_xcy::Store::from_value(serde_json::from_str(&std::fs::read_to_string(&look).unwrap()).ok().as_ref());
+        assert!(after.background && !after.follow && after.own.palette == "moss", "{after:?}");
+        assert!(run(Switch::On).1.contains("background on"));
+        let left: Vec<_> = std::fs::read_dir(look.parent().unwrap()).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left.len(), 1, "no temporary is left: {left:?}");
+        // a path that cannot be written is said, with a failing code
+        let blocked = d.path().join("evevoid").join("look.json").join("under-a-file");
+        let (mut o, mut e) = (Vec::new(), Vec::new());
+        assert_eq!(background(Switch::On, &blocked, None, &mut o, &mut e), 1);
+        assert!(String::from_utf8(e).unwrap().contains("evevoid bg:"));
+    }
+
+    #[test]
+    fn with_a_window_open_bg_tells_it_and_writes_nothing() {
+        let d = tempfile::tempdir().unwrap();
+        let sock_dir = d.path().join("run");
+        let (tx, rx) = std::sync::mpsc::channel();
+        let first = instance::claim(&sock_dir, &instance::Request { command: None }, instance::channel(tx, || {}));
+        let instance::Claim::First(_primary) = first else { panic!("the first is the instance") };
+        let look = d.path().join("look.json");
+        let (mut o, mut e) = (Vec::new(), Vec::new());
+        assert_eq!(background(Switch::Off, &look, Some(&sock_dir), &mut o, &mut e), 0);
+        assert!(String::from_utf8(o).unwrap().contains("told the open window"));
+        assert!(!look.exists(), "the window keeps the choice itself: the file is its to write");
+        let req = rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap();
+        assert_eq!(req.command.as_deref(), Some("bg off"), "the window is told in the words of its own command line");
     }
 }

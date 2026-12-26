@@ -18,7 +18,7 @@ This is **stage 1**: the window, the look, the command line, the market maths an
 
 A module that is not ported opens a page that says so and links to its web version. Nothing is pretended.
 
-<p align="center"><img src="docs/art/proof.svg" alt="174 theme cases, 1688 commands, 135 paths, 4100 market cases, 41 shell actions, 10 bar lines, 41 pictures, 0 other backends" width="100%"></p>
+<p align="center"><img src="docs/art/proof.svg" alt="174 theme cases, 1688 commands, 135 paths, 4100 market cases, 42 shell actions, 10 bar lines, 47 pictures, 0 other backends" width="100%"></p>
 
 ## The look
 
@@ -27,6 +27,12 @@ evevoid does not imitate xcyOS: it draws with the same maths. The theme code of 
 <p align="center"><img src="docs/art/styles.svg" alt="The same panel in the modern, terminal and pixel styles" width="100%"></p>
 
 <p align="center"><img src="docs/art/themes.svg" alt="Fifteen themes, dark and light" width="100%"></p>
+
+### The background
+
+Behind the panels there is eve.xcy.cx's own field of drifting glyphs, drawn as small pixel faces in whichever style is on: `. · ' : ; + * x < > ◆`, a few in the accent, wrapping at the edges. The panels are glass while it is there, so it shows through them and around them without making a panel any duller than it is solid. It is quieter on every page but the home screen, as on the site.
+
+It is yours to switch: the **Animated background** toggle on the Look page, `evevoid bg on|off|toggle`, `BG` in the command line, or the launcher action. Off costs nothing at all (no scene, no repaint, solid panels). `animations` off or `reduce_motion` in oxcyde freezes it to one frame; `lite` turns it off. It moves at ten ticks a second and stops asking for frames when the window is not in focus.
 
 Everything is drawn on whole physical pixels with no anti-aliasing, so a hairline stays a hairline at any scale and a pixel-style corner stays a notch. Pixel uses Tiny5 on its own grid, terminal uses Geist Mono, modern uses Geist with Doto for the big figures.
 
@@ -42,7 +48,7 @@ evevoid plugs into oxcyde through the hooks oxcyde itself documents and reads, w
 
 | hook | what it does | where |
 |---|---|---|
-| **launcher** | 41 actions for xcysh's launcher: every module, the look page, this page | `~/.config/xcywm/integrations/evevoid.json` (a package puts it in `/usr/share/xcywm/integrations`) |
+| **launcher** | 42 actions for xcysh's launcher: every module, the look page, this page | `~/.config/xcywm/integrations/evevoid.json` (a package puts it in `/usr/share/xcywm/integrations`) |
 | **bar and widget** | EVE time in the bar and a countdown in the hour before the 11:00 UTC downtime; also a source for the `script` widget | `~/.config/xcywm/scripts/evevoid` → module `x:evevoid` |
 | **notifications** | cards with urgency, buttons and a progress bar through `org.freedesktop.Notifications`; a click comes back and opens the window. Optional downtime alerts: a card ten minutes before, a countdown bar on the dock icon in the last hour | session bus |
 | **tray** | a status item with the pixel mark, a tooltip and a menu (show, market, look, xcyOS, the site, quit) | `org.kde.StatusNotifierItem`, `com.canonical.dbusmenu` |
@@ -126,7 +132,7 @@ cargo xtask vendor     # rebuild vendor/ from the registry (see vendor/README.md
 cargo xtask art        # redraw docs/art from the real theme maths
 ```
 
-**There is no hosted CI.** The gate is the local one, and it must pass before anything goes to `main`. Parity is proved by replaying other programs' answers, not by asserting it: `tests/fixtures/theme-oracle.json` is what xcysh's own code computes, `modules-oracle.json` and `market-oracle.json` are what eve's own code answers, `shell-oracle.json` is what xcysh's own loader and parser make of evevoid's files, and the 41 pictures in `crates/evevoid/tests/snapshots` are the app itself, drawn by Vulkan and compared pixel for pixel. The gate prefers the software Vulkan device (`mesa-vulkan-lavapipe`) for them so they are the same on every machine.
+**There is no hosted CI.** The gate is the local one, and it must pass before anything goes to `main`. Parity is proved by replaying other programs' answers, not by asserting it: `tests/fixtures/theme-oracle.json` is what xcysh's own code computes, `modules-oracle.json` and `market-oracle.json` are what eve's own code answers, `shell-oracle.json` is what xcysh's own loader and parser make of evevoid's files, and the 47 pictures in `crates/evevoid/tests/snapshots` are the app itself, drawn by Vulkan and compared pixel for pixel. The gate prefers the software Vulkan device (`mesa-vulkan-lavapipe`) for them so they are the same on every machine.
 
 The design, with its decisions and the open questions, is in [docs/DESIGN.md](docs/DESIGN.md); the reasons behind the big choices are in [docs/adr](docs/adr).
 

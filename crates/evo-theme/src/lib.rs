@@ -2,6 +2,7 @@
 //! (or one accent) into every shade a program draws with. It is the maths of oxcyde's `xcywm-px`, so a theme here is the same colour as in
 //! xcysh; `tests/oracle.rs` proves it against the original.
 
+pub mod backdrop;
 pub mod color;
 pub mod look;
 pub mod style;

@@ -309,7 +309,9 @@ pub fn panel<R>(ui: &mut Ui, accent: bool, add: impl FnOnce(&mut Ui) -> R) -> R 
     let k = if sk.look.style.kind == Kind::Modern { 0.35 } else { 1.0 };
     let edge = if accent { t.border.lerp(t.red, k) } else { t.border };
     let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
-    cv.pxbox(rect, &BoxStyle::new(t.panel, edge).shadow(3.0));
+    // glass while a backdrop is behind it, solid when there is none
+    let plate = crate::backdrop::plate(ui.ctx(), t.panel, crate::backdrop::PANEL);
+    cv.pxbox(rect, &BoxStyle::new(plate, edge).shadow(3.0));
     ui.painter().set(idx, cv.finish());
     inner.inner
 }
@@ -326,7 +328,7 @@ pub fn tile(ui: &mut Ui, size: Vec2, on: bool, add: impl FnOnce(&mut Cv, Rect, C
     let (fill, edge, ink) = match (on, hov) {
         (true, _) => lit(&sk.look),
         (_, true) => (t.surface_hi, t.red, t.text_hi),
-        _ => (t.surface, t.border, t.text),
+        _ => (crate::backdrop::tile_plate(ui.ctx(), t.surface, t.panel), t.border, t.text),
     };
     let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
     cv.pxbox(rect, &BoxStyle::new(fill, edge).bevel(true).shadow(if on { 0.0 } else { 2.0 }));

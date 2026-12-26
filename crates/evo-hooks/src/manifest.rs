@@ -1,6 +1,6 @@
 //! The launcher's actions. oxcyde's launcher finds what a program lists in `integrations/*.json` (`~/.config/xcywm/integrations/` or
 //! `$XDG_DATA_DIRS/xcywm/integrations/`): type "market" or "evevoid" and the actions appear, each running `evevoid open CODE`, which the
-//! running evevoid takes over (one instance) or which starts it. One action per module of the registry, plus the look and the xcyOS page.
+//! running evevoid takes over (one instance) or which starts it. One action per module of the registry, plus the look, the xcyOS page and the switch of the background.
 //!
 //! The limits are the shell's (`shell/src/integrations.rs`): `api` 1, an id of a-z 0-9 - _, a title of at most 80 characters, at most 64
 //! actions of at most 32 arguments, a file of at most 64 KB. `tests/hooks.rs` runs the shell's own loader over this text.
@@ -64,6 +64,12 @@ pub fn actions() -> Vec<Action> {
         icon: "gear",
         command: open("xcyos"),
     });
+    v.push(Action {
+        title: "evevoid · Background: drifting glyphs on or off".into(),
+        keywords: "background backdrop glyphs drift animated field wallpaper toggle switch".into(),
+        icon: "mosaic",
+        command: ["evevoid", "bg", "toggle"].map(String::from).to_vec(),
+    });
     v
 }
 
@@ -100,7 +106,7 @@ mod tests {
         assert!(t.len() <= 65_536, "{} bytes", t.len());
         let acts = actions();
         assert!(acts.len() <= 64, "{}", acts.len());
-        assert_eq!(acts.len(), MODULES.len() + 2);
+        assert_eq!(acts.len(), MODULES.len() + 3);
         for a in &acts {
             assert!(!a.title.trim().is_empty() && a.title.chars().count() <= 80, "{}", a.title);
             assert!(!a.command.is_empty() && a.command.len() <= 32 && !a.command[0].is_empty());
@@ -113,8 +119,13 @@ mod tests {
     #[test]
     fn every_action_opens_something_the_command_line_knows() {
         for a in actions() {
-            let what = &a.command[2];
-            assert!(matches!(what.as_str(), "look" | "xcyos") || evo_core::resolve_command(what).is_some(), "{what}");
+            let (verb, what) = (&a.command[1], &a.command[2]);
+            match verb.as_str() {
+                "open" => assert!(matches!(what.as_str(), "look" | "xcyos") || evo_core::resolve_command(what).is_some(), "{what}"),
+                // the switch: a word `evevoid bg` takes
+                "bg" => assert!(evo_core::Switch::of(what).is_some(), "{what}"),
+                other => panic!("{other}: not a command of evevoid"),
+            }
         }
     }
 

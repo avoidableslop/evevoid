@@ -15,16 +15,18 @@ pub enum Source {
     Own,
 }
 
-/// evevoid's own record: whether to follow oxcyde, and what to use when not
+/// evevoid's own record: whether to follow oxcyde, what to use when not, and whether the animated backdrop is wanted. The backdrop is
+/// evevoid's alone (oxcyde's style files have no key for it), so switching it never ends following.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Store {
     pub follow: bool,
+    pub background: bool,
     pub own: Settings,
 }
 
 impl Default for Store {
     fn default() -> Store {
-        Store { follow: true, own: Settings::default() }
+        Store { follow: true, background: true, own: Settings::default() }
     }
 }
 
@@ -38,12 +40,17 @@ impl Store {
     }
     pub fn from_value(v: Option<&Value>) -> Store {
         let Some(v) = v else { return Store::default() };
-        Store { follow: v.get("follow").and_then(Value::as_bool).unwrap_or(true), own: Settings::from_value(v) }
+        Store {
+            follow: v.get("follow").and_then(Value::as_bool).unwrap_or(true),
+            background: v.get("background").and_then(Value::as_bool).unwrap_or(true),
+            own: Settings::from_value(v),
+        }
     }
     pub fn to_value(&self) -> Value {
         let mut v = self.own.to_value();
         if let Some(m) = v.as_object_mut() {
             m.insert("follow".into(), self.follow.into());
+            m.insert("background".into(), self.background.into());
         }
         v
     }
@@ -93,10 +100,22 @@ mod tests {
 
     #[test]
     fn the_record_keeps_follow_and_the_choices() {
-        let mut s = Store { follow: false, own: Settings { kind: Kind::Pixel, palette: "moss".into(), ..Settings::default() } };
+        let mut s = Store { follow: false, background: false, own: Settings { kind: Kind::Pixel, palette: "moss".into(), ..Settings::default() } };
         s.own.light = Some(true);
         let back = Store::from_value(Some(&s.to_value()));
         assert_eq!(back, s);
+        assert!(!back.background, "off is remembered");
+    }
+
+    #[test]
+    fn the_backdrop_is_wanted_until_it_is_said_it_is_not() {
+        assert!(Store::default().background);
+        assert!(Store::from_value(None).background);
+        assert!(Store::from_value(Some(&serde_json::json!({"preset": "pixel"}))).background, "a file from before the key");
+        assert!(Store::from_value(Some(&serde_json::json!({"background": "no"}))).background, "a wrong kind takes the default");
+        assert!(!Store::from_value(Some(&serde_json::json!({"background": false}))).background);
+        let on = Store { background: true, ..Store::default() };
+        assert_eq!(on.to_value()["background"], true);
     }
 
     #[test]

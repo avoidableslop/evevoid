@@ -75,6 +75,9 @@ fn main() -> eframe::Result {
                 o.fixed = Some(s);
             }
             o.view = a.view.as_deref().or(a.target.as_deref()).map(|v| view_of(v).unwrap_or(View::Home));
+            o.background = a.background;
+            // a picture stands at one moment of the scene, so that the same command draws the same picture
+            o.clock = a.at.or_else(|| a.shot.is_some().then_some(evo_theme::backdrop::STILL_SECS));
             o.launch = launch.take();
             if a.shot.is_some() && matches!(o.view, Some(View::Xcyos)) {
                 o.snapshot = Some(xcyos::Snapshot::sample());
