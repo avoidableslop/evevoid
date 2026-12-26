@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use evo_esi::{Book, Error, Esi, History, IndustrySystems, Prices, Ureq};
+use evo_esi::{Book, Error, Esi, FwStat, FwSystem, History, Incursion, IndustrySystems, Listing, Prices, Ureq};
 
 fn wall() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
@@ -79,11 +79,28 @@ pub struct Feed {
     /// the two answers of ESI that are one for the whole game, kept under the key `(0, 0)`
     prices: Map<Prices>,
     systems: Map<IndustrySystems>,
+    /// the war room's three, likewise one answer each for the whole game
+    incursions: Map<Listing<Incursion>>,
+    fw_systems: Map<Listing<FwSystem>>,
+    fw_stats: Map<Listing<FwStat>>,
 }
 
 impl Feed {
     fn make(esi: Arc<Esi>, now: Arc<dyn Fn() -> u64 + Send + Sync>, wake: Option<egui::Context>, inline: bool) -> Feed {
-        Feed { esi, now, wake, inline, out: Arc::default(), books: Map::default(), histories: Map::default(), prices: Map::default(), systems: Map::default() }
+        Feed {
+            esi,
+            now,
+            wake,
+            inline,
+            out: Arc::default(),
+            books: Map::default(),
+            histories: Map::default(),
+            prices: Map::default(),
+            systems: Map::default(),
+            incursions: Map::default(),
+            fw_systems: Map::default(),
+            fw_stats: Map::default(),
+        }
     }
 
     /// requests run on threads of their own and wake `ctx` when they land
@@ -126,6 +143,21 @@ impl Feed {
     /// the cost index of each activity in each system; one answer for the whole game
     pub fn systems(&self) -> Got<IndustrySystems> {
         self.want(&self.systems, (0, 0), |s| s.expires, |esi| esi.industry_systems())
+    }
+
+    /// the incursions on the board right now
+    pub fn incursions(&self) -> Got<Listing<Incursion>> {
+        self.want(&self.incursions, (0, 0), |l| l.expires, |esi| esi.incursions())
+    }
+
+    /// every system of the four militias' war: who holds it and how far its capture has gone
+    pub fn fw_systems(&self) -> Got<Listing<FwSystem>> {
+        self.want(&self.fw_systems, (0, 0), |l| l.expires, |esi| esi.fw_systems())
+    }
+
+    /// each militia's tally: pilots, systems held, last week's kills and victory points
+    pub fn fw_stats(&self) -> Got<Listing<FwStat>> {
+        self.want(&self.fw_stats, (0, 0), |l| l.expires, |esi| esi.fw_stats())
     }
 
     fn want<T: Send + Sync + 'static>(
@@ -223,12 +255,16 @@ impl Feed {
         let books = lock(&self.books);
         let histories = lock(&self.histories);
         let (prices, systems) = (lock(&self.prices), lock(&self.systems));
+        let (incursions, fw_systems, fw_stats) = (lock(&self.incursions), lock(&self.fw_systems), lock(&self.fw_stats));
         books
             .values()
             .filter_map(|e| due_at(e, |b| b.expires))
             .chain(histories.values().filter_map(|e| due_at(e, |h| h.expires)))
             .chain(prices.values().filter_map(|e| due_at(e, |p| p.expires)))
             .chain(systems.values().filter_map(|e| due_at(e, |s| s.expires)))
+            .chain(incursions.values().filter_map(|e| due_at(e, |l| l.expires)))
+            .chain(fw_systems.values().filter_map(|e| due_at(e, |l| l.expires)))
+            .chain(fw_stats.values().filter_map(|e| due_at(e, |l| l.expires)))
             .min()
     }
 
@@ -295,6 +331,44 @@ mod tests {
         clock.store(T0 + 300, Ordering::SeqCst);
         f.book(10000002, 34);
         assert_eq!(hits.lock().unwrap().len(), 2, "expired: asked again");
+    }
+
+    #[test]
+    fn the_war_routes_are_each_asked_once_for_the_whole_game_and_wake_the_window_when_due() {
+        let body = |n: usize| match n {
+            1 | 4 => {
+                r#"[{"constellation_id":20000017,"faction_id":500019,"has_boss":false,"infested_solar_systems":[30000119],"influence":0.5,"staging_solar_system_id":30000119,"state":"established","type":"Incursion"}]"#
+            }
+            2 | 5 => {
+                r#"[{"contested":"contested","occupier_faction_id":500003,"owner_faction_id":500003,"solar_system_id":30002957,"victory_points":900,"victory_points_threshold":75000}]"#
+            }
+            _ => r#"[{"faction_id":500001,"kills":{"last_week":10},"pilots":5,"systems_controlled":64,"victory_points":{"last_week":20}}]"#,
+        };
+        let (f, hits, clock) =
+            feed(Box::new(move |n| Ok(Reply { status: 200, expires: Some(T0 + 60 * n as u64), body: body(n).into(), ..Reply::default() })), true);
+        assert_eq!(f.incursions().data.unwrap().rows[0].constellation_id, 20000017);
+        assert_eq!(f.fw_systems().data.unwrap().rows[0].system_id, 30002957);
+        assert_eq!(f.fw_stats().data.unwrap().rows[0].faction_id, 500001);
+        let paths: Vec<String> = hits.lock().unwrap().iter().map(|u| u.split("/latest").nth(1).unwrap().to_string()).collect();
+        assert_eq!(paths, ["/incursions/", "/fw/systems/", "/fw/stats/"]);
+        f.incursions();
+        f.fw_systems();
+        f.fw_stats();
+        assert_eq!(hits.lock().unwrap().len(), 3, "fresh: not asked again");
+        assert_eq!(f.next_due(), Some(T0 + 60), "the soonest of the three");
+        clock.store(T0 + 60, Ordering::SeqCst);
+        f.fw_stats();
+        assert_eq!(hits.lock().unwrap().len(), 3, "the stats are good for three minutes");
+        f.incursions();
+        assert_eq!(hits.lock().unwrap().len(), 4, "the incursions went stale");
+        assert_eq!(f.next_due(), Some(T0 + 120), "now the systems are the soonest");
+        clock.store(T0 + 120, Ordering::SeqCst);
+        f.fw_systems();
+        assert_eq!(hits.lock().unwrap().len(), 5);
+        assert_eq!(f.next_due(), Some(T0 + 180), "now the stats are");
+        clock.store(T0 + 180, Ordering::SeqCst);
+        f.fw_stats();
+        assert_eq!(hits.lock().unwrap().len(), 6);
     }
 
     #[test]

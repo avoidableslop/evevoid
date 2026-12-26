@@ -10,7 +10,6 @@
 //! (eve leaves a dash); distances sort by how far they are (km and AU brought to metres), where eve sorts by the number in front of the unit,
 //! so 12 AU and 12 km tie there; words sort case-insensitively, where eve asks the browser's collator.
 
-use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering as Atomic};
@@ -18,6 +17,8 @@ use std::sync::atomic::{AtomicUsize, Ordering as Atomic};
 use evo_core::format::to_fixed;
 use evo_esi::{Affiliation, Error, Esi, MAX_IDS, MAX_NAMES};
 use evo_intel::{DscanRow, top_counts};
+
+use crate::grid::{Order, arrange, cmp_num, cmp_text};
 
 /// the most pilots whose security status is looked up: one request each, so a roster of five hundred is not five hundred requests
 pub const SEC_CAP: usize = 60;
@@ -225,77 +226,6 @@ pub fn tops(pilots: &[Pilot]) -> (Counts, Counts) {
 // ---- ordering ----------------------------------------------------------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Dir {
-    Up,
-    Down,
-}
-
-impl Dir {
-    pub fn flip(self) -> Dir {
-        match self {
-            Dir::Up => Dir::Down,
-            Dir::Down => Dir::Up,
-        }
-    }
-}
-
-/// which column a table is ordered by and which way, if it is
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Order<K>(pub Option<(K, Dir)>);
-
-impl<K: Copy + PartialEq> Order<K> {
-    /// a click on a header: the same column turns the order over, another starts the order that suits it (A to Z for words, most first for
-    /// numbers), as the web's tables do
-    pub fn click(&mut self, key: K, words: bool) {
-        self.0 = Some(match self.0 {
-            Some((k, d)) if k == key => (k, d.flip()),
-            _ => (key, if words { Dir::Up } else { Dir::Down }),
-        });
-    }
-
-    pub fn dir_of(&self, key: K) -> Option<Dir> {
-        self.0.filter(|(k, _)| *k == key).map(|(_, d)| d)
-    }
-}
-
-fn gone(v: Option<f64>) -> bool {
-    v.is_none_or(|x| !x.is_finite())
-}
-
-/// numbers by value; a missing one (none, or not finite) sinks last whichever way the order runs, as on the web
-pub fn cmp_num(a: Option<f64>, b: Option<f64>, dir: Dir) -> Ordering {
-    match (gone(a), gone(b)) {
-        (true, true) => Ordering::Equal,
-        (true, false) => Ordering::Greater,
-        (false, true) => Ordering::Less,
-        (false, false) => {
-            let o = a.unwrap_or(0.0).total_cmp(&b.unwrap_or(0.0));
-            if dir == Dir::Down { o.reverse() } else { o }
-        }
-    }
-}
-
-/// words by their letters without regard to case, a lower case letter before its capital when only that differs; a missing one sinks last
-pub fn cmp_text(a: Option<&str>, b: Option<&str>, dir: Dir) -> Ordering {
-    match (a, b) {
-        (None, None) => Ordering::Equal,
-        (None, Some(_)) => Ordering::Greater,
-        (Some(_), None) => Ordering::Less,
-        (Some(a), Some(b)) => {
-            let o = a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| b.cmp(a));
-            if dir == Dir::Down { o.reverse() } else { o }
-        }
-    }
-}
-
-/// the rows in the order a table shows them (indices; the sort is stable, so equal rows stay as they came)
-pub fn arrange<T>(rows: &[T], cmp: impl Fn(&T, &T) -> Ordering) -> Vec<usize> {
-    let mut at: Vec<usize> = (0..rows.len()).collect();
-    at.sort_by(|a, b| cmp(&rows[*a], &rows[*b]));
-    at
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PilotCol {
     Pilot,
     Corp,
@@ -401,6 +331,7 @@ pub fn lead_number(s: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grid::Dir;
     use evo_esi::{Reply, Transport};
     use std::sync::Arc;
 
@@ -767,55 +698,10 @@ mod tests {
     }
 
     #[test]
-    fn a_click_turns_the_same_column_over_and_starts_another_with_the_order_that_suits_it() {
-        let mut o: Order<PilotCol> = Order(Some((PilotCol::Sec, Dir::Down)));
-        o.click(PilotCol::Sec, false);
-        assert_eq!(o.0, Some((PilotCol::Sec, Dir::Up)));
-        o.click(PilotCol::Sec, false);
-        assert_eq!(o.0, Some((PilotCol::Sec, Dir::Down)));
-        o.click(PilotCol::Corp, PilotCol::Corp.words());
-        assert_eq!(o.0, Some((PilotCol::Corp, Dir::Up)), "words start A to Z");
-        o.click(PilotCol::Sec, PilotCol::Sec.words());
-        assert_eq!(o.0, Some((PilotCol::Sec, Dir::Down)), "numbers start with the most");
-        let mut none: Order<ContactCol> = Order(None);
-        none.click(ContactCol::Dist, ContactCol::Dist.words());
-        assert_eq!(none.0, Some((ContactCol::Dist, Dir::Down)));
-        assert_eq!(o.dir_of(PilotCol::Sec), Some(Dir::Down));
-        assert_eq!(o.dir_of(PilotCol::Corp), None);
+    fn each_column_says_whether_it_sorts_as_words_or_numbers() {
         assert!(PilotCol::Pilot.words() && PilotCol::Corp.words() && PilotCol::Alliance.words() && !PilotCol::Sec.words());
         assert!(ContactCol::Name.words() && ContactCol::Type.words() && !ContactCol::Dist.words());
         assert!(SigCol::Code.words() && SigCol::Site.words() && SigCol::Type.words() && !SigCol::Str.words());
-    }
-
-    #[test]
-    fn numbers_order_by_value_and_a_missing_one_sinks_last_whichever_way_the_order_runs() {
-        use Ordering::{Equal, Greater, Less};
-        assert_eq!(cmp_num(Some(1.0), Some(2.0), Dir::Up), Less);
-        assert_eq!(cmp_num(Some(1.0), Some(2.0), Dir::Down), Greater);
-        assert_eq!(cmp_num(Some(2.0), Some(2.0), Dir::Down), Equal);
-        for dir in [Dir::Up, Dir::Down] {
-            assert_eq!(cmp_num(None, Some(-9.0), dir), Greater);
-            assert_eq!(cmp_num(Some(-9.0), None, dir), Less);
-            assert_eq!(cmp_num(None, None, dir), Equal);
-            assert_eq!(cmp_num(Some(f64::NAN), Some(1.0), dir), Greater, "not a number is missing");
-            assert_eq!(cmp_num(Some(f64::INFINITY), Some(1.0), dir), Greater, "so is infinity");
-            assert_eq!(cmp_num(Some(f64::NEG_INFINITY), Some(f64::NAN), dir), Equal);
-        }
-    }
-
-    #[test]
-    fn words_order_without_regard_to_case_and_a_missing_one_sinks_last() {
-        use Ordering::{Equal, Greater, Less};
-        assert_eq!(cmp_text(Some("apple"), Some("Banana"), Dir::Up), Less, "a before B");
-        assert_eq!(cmp_text(Some("apple"), Some("Banana"), Dir::Down), Greater);
-        assert_eq!(cmp_text(Some("a"), Some("A"), Dir::Up), Less, "a lower case letter first when only that differs");
-        assert_eq!(cmp_text(Some("a"), Some("A"), Dir::Down), Greater);
-        assert_eq!(cmp_text(Some("x"), Some("x"), Dir::Up), Equal);
-        for dir in [Dir::Up, Dir::Down] {
-            assert_eq!(cmp_text(None, Some("z"), dir), Greater);
-            assert_eq!(cmp_text(Some("z"), None, dir), Less);
-            assert_eq!(cmp_text(None, None, dir), Equal);
-        }
     }
 
     #[test]

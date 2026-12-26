@@ -15,10 +15,11 @@ mod date;
 mod model;
 mod net;
 
-pub use client::{Book, Error, Esi, History, IndustrySystems, MAX_IDS, MAX_NAMES, Prices, Reply, Transport, USER_AGENT};
+pub use client::{Book, Error, Esi, History, IndustrySystems, Listing, MAX_IDS, MAX_NAMES, Prices, Reply, Transport, USER_AGENT};
 pub use date::{http_date, parse_http_date};
 pub use model::{
-    Affiliation, Character, HistoryDay, Ids, MarketOrder, Named, NamedId, PriceRow, SystemIndices, parse_affiliations, parse_character, parse_history,
-    parse_industry_systems, parse_names, parse_orders, parse_prices, parse_universe_ids,
+    Affiliation, Character, FwStat, FwSystem, HistoryDay, Ids, Incursion, MarketOrder, Named, NamedId, PriceRow, SystemIndices, parse_affiliations,
+    parse_character, parse_fw_stats, parse_fw_systems, parse_history, parse_incursions, parse_industry_systems, parse_names, parse_orders, parse_prices,
+    parse_universe_ids,
 };
 pub use net::Ureq;

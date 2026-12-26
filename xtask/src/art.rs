@@ -790,7 +790,7 @@ fn architecture(root: &Path) -> String {
     node(&mut s, 400.0, rows[3], 250.0, 76.0, "evo-xcy", &["xdg paths · look files", "inotify, zero idle cost"], &l, 0);
     node(&mut s, 400.0, rows[4], 250.0, 76.0, "evo-hooks", &["launcher · bar · tray · cards", "one instance · links · IPC"], &l, 0);
     node(&mut s, 32.0, rows[5], 262.0, 76.0, "eve  format.ts + type-search", &["numbers, pooling, the search", "executed under node"], &l, 2);
-    node(&mut s, 400.0, rows[5], 250.0, 76.0, "evo-sde · esi · industry", &["game data · ESI · job maths", "blueprints · intel parsers"], &l, 0);
+    node(&mut s, 400.0, rows[5], 250.0, 76.0, "evo-sde · esi · industry", &["game data · ESI · job maths", "blueprints · intel · war boards"], &l, 0);
     node(&mut s, 750.0, rows[0], 220.0, 76.0, "evo-ui", &["whole-pixel canvas", "widgets in 3 styles"], &l, 0);
     node(&mut s, 1030.0, 170.0, 218.0, 240.0, "evevoid", &["window · command line", "home · look · modules", "xcyOS page · alerts", "wayland + vulkan"], &l, 1);
     // proofs under the crates
@@ -799,7 +799,10 @@ fn architecture(root: &Path) -> String {
     s.mono(
         400.0,
         706.0,
-        &format!("{} shell actions · {} pictures · {} ESI tests · {} intel pastes", c.shell_actions, c.pictures, c.esi_tests, c.intel_pastes),
+        &format!(
+            "{} shell actions · {} pictures · {} ESI tests · {} intel pastes · {} war boards",
+            c.shell_actions, c.pictures, c.esi_tests, c.intel_pastes, c.war_boards
+        ),
         t.text_dim,
         12.0,
     );
@@ -824,7 +827,7 @@ fn architecture(root: &Path) -> String {
     // the arrow from evevoid down to the compositor and the shell, and back: ipc, the bus
     s.line(1139.0, 410.0, 1139.0, 480.0, t.red, 1.4, "class=\"flow\" marker-end=\"url(#ar)\"");
     node(&mut s, 1030.0, 480.0, 218.0, 78.0, "xcywm + xcysh", &["compositor · shell", "ipc socket · session bus"], &l, 2);
-    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry, market, industry and intel maths, number formats and type search executed, xcysh's manifest loader and bar parser compiled unchanged, and oxcyde's style file read; evo-theme, evo-core, evo-market, evo-industry, evo-intel, evo-sde, evo-esi, evo-xcy and evo-hooks feed evo-ui and the evevoid app, which draws to xcywm and talks to xcysh.")
+    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry, market, industry, intel and war room maths, number formats and type search executed, xcysh's manifest loader and bar parser compiled unchanged, and oxcyde's style file read; evo-theme, evo-core, evo-market, evo-industry, evo-intel, evo-war, evo-sde, evo-esi, evo-xcy and evo-hooks feed evo-ui and the evevoid app, which draws to xcywm and talks to xcysh.")
 }
 
 // ---- proof ---------------------------------------------------------------------------------------------------------------------------
@@ -852,6 +855,10 @@ struct Counts {
     rigs: usize,
     intel_pastes: String,
     intel_rows: String,
+    war_boards: usize,
+    war_front: String,
+    securities: String,
+    constellations: String,
     systems: String,
     stations: String,
 }
@@ -908,6 +915,12 @@ impl Counts {
             .map(|f| count(&root.join("crates/evo-esi").join(f), "#[test]"))
             .sum();
         let intel_pastes = cases.len();
+        // the war room's boards eve's own `fwBoard` drew, the front-line rows among them, and the securities its display was run on
+        let war = json("crates/evo-war/tests/fixtures/war-oracle.json");
+        let war_cases = war.as_ref().and_then(|v| v["cases"].as_array()).cloned().unwrap_or_default();
+        let war_front: usize = war_cases.iter().map(|c| c["front"].as_array().map_or(0, Vec::len)).sum();
+        let securities = war.as_ref().and_then(|v| v["sec"].as_array()).map_or(0, Vec::len);
+        let constellations = sde.as_ref().and_then(|v| v["counts"]["constellations"].as_u64()).unwrap_or(0);
         Counts {
             theme,
             commands: grouped(commands),
@@ -926,6 +939,10 @@ impl Counts {
             rigs,
             intel_pastes: grouped(intel_pastes),
             intel_rows: grouped(intel_rows),
+            war_boards: war_cases.len(),
+            war_front: grouped(war_front),
+            securities: grouped(securities),
+            constellations: grouped(constellations),
             systems: grouped(systems),
             stations: grouped(stations),
         }
@@ -936,7 +953,7 @@ fn proof(root: &Path) -> String {
     let l = look(Kind::Modern, "noir", false);
     let t = l.theme;
     let c = Counts::read(root);
-    let (w, h) = (1280.0, 1016.0);
+    let (w, h) = (1280.0, 1212.0);
     let mut s = Svg::new(w, h);
     s.rect(0.0, 0.0, w, h, t.bg);
     let stats = [
@@ -955,6 +972,10 @@ fn proof(root: &Path) -> String {
         (c.stations.clone(), "STATIONS", "baked in, with their systems"),
         (c.intel_pastes.clone(), "INTEL PASTES", "read like eve's parsers read them"),
         (c.intel_rows.clone(), "PILOTS AND SCAN ROWS", "that eve read out of those pastes"),
+        (c.war_boards.to_string(), "WAR BOARDS", "drawn like eve's own fwBoard draws them"),
+        (c.war_front.clone(), "FRONT-LINE ROWS", "in those boards, each one compared"),
+        (c.securities.clone(), "SECURITIES", "shown, banded and coloured like eve's"),
+        (c.constellations.clone(), "CONSTELLATIONS", "baked in, each with its region"),
         (c.esi_tests.to_string(), "ESI TESTS", "against a stand-in, not the live API"),
         (c.shell_actions.to_string(), "SHELL ACTIONS", "loaded by xcysh's own loader"),
         (c.bar_lines.to_string(), "BAR LINES", "parsed by xcysh's own parser"),
@@ -974,7 +995,7 @@ fn proof(root: &Path) -> String {
         s.text(x + 18.0, y + 132.0, a, t.accent_text(), 10.0, MONO, "letter-spacing=\"1.5\"");
         s.text(x + 18.0, y + 154.0, b, t.text_faint, 11.0, SANS, "");
     }
-    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market and industry cases, whole jobs, number formats, type searches and pasted intel against eve's own code, the game types, blueprints, rigs, systems and stations baked in, the tests of the ESI client (which runs against a stand-in), launcher actions and bar lines that xcysh's own code accepted, the golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
+    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market and industry cases, whole jobs, number formats, type searches, pasted intel and faction-warfare boards against eve's own code, the game types, blueprints, rigs, constellations, systems and stations baked in, the tests of the ESI client (which runs against a stand-in), launcher actions and bar lines that xcysh's own code accepted, the golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
 }
 
 // ---- Zen ----------------------------------------------------------------------------------------------------------------------------

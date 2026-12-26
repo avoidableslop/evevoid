@@ -17,7 +17,8 @@ use egui::Ui;
 use evo_intel::{DscanRow, Paste, SigRow, by_type, parse_dscan, parse_local, parse_sigs, sniff_paste};
 
 use crate::desk::feed::Feed;
-use model::{ContactCol, Dir, Order, PilotCol, Roster, SigCol, Step};
+use crate::grid::{Dir, Order};
+use model::{ContactCol, PilotCol, Roster, SigCol, Step};
 use view::{PasteLine, Press};
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {

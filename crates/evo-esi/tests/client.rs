@@ -374,6 +374,53 @@ fn a_prices_or_indices_answer_of_the_wrong_shape_is_refused_and_not_kept() {
 }
 
 #[test]
+fn the_war_routes_are_asked_for_by_their_own_paths_and_kept_for_what_ccp_says() {
+    let srv = StandIn::start(|h, _| {
+        let body = if h.path.ends_with("/incursions/") {
+            r#"[{"constellation_id":20000017,"faction_id":500019,"has_boss":true,"infested_solar_systems":[30000119],"influence":0.25,"staging_solar_system_id":30000119,"state":"mobilizing","type":"Incursion"}]"#
+        } else if h.path.ends_with("/fw/systems/") {
+            r#"[{"contested":"contested","occupier_faction_id":500003,"owner_faction_id":500003,"solar_system_id":30002957,"victory_points":900,"victory_points_threshold":75000}]"#
+        } else {
+            r#"[{"faction_id":500001,"kills":{"last_week":10,"total":1,"yesterday":1},"pilots":5,"systems_controlled":64,"victory_points":{"last_week":20}}]"#
+        };
+        Resp { status: 200, headers: vec![("Expires", http_date(T0 + 300))], body: body.into() }
+    });
+    let now = clock();
+    let esi = srv.client(&now);
+    let i = esi.incursions().unwrap();
+    assert_eq!((i.rows[0].constellation_id, i.rows[0].influence, i.rows[0].state.as_str()), (20000017, 0.25, "mobilizing"));
+    assert_eq!((i.fetched, i.expires), (T0, T0 + 300));
+    assert_eq!(esi.fw_systems().unwrap().rows[0].system_id, 30002957);
+    let st = esi.fw_stats().unwrap();
+    assert_eq!((st.rows[0].faction_id, st.rows[0].kills_last_week, st.rows[0].victory_points_last_week), (500001, 10.0, 20.0));
+    let paths: Vec<String> = srv.hits().into_iter().map(|h| h.path).collect();
+    assert_eq!(paths, ["/latest/incursions/", "/latest/fw/systems/", "/latest/fw/stats/"]);
+    now.store(T0 + 299, Ordering::SeqCst);
+    esi.incursions().unwrap();
+    esi.fw_systems().unwrap();
+    esi.fw_stats().unwrap();
+    assert_eq!(srv.hits().len(), 3, "within what CCP said, nothing more was asked");
+    now.store(T0 + 300, Ordering::SeqCst);
+    esi.incursions().unwrap();
+    assert_eq!(srv.hits().len(), 4, "at the stated time it is asked again");
+}
+
+#[test]
+fn a_war_answer_of_the_wrong_shape_is_refused_and_not_kept() {
+    let srv = StandIn::start(|_, n| {
+        // all three routes answer a list, an empty one is a good answer for each
+        ok(if n <= 3 { r#"{"error":"nope"}"#.into() } else { "[]".into() })
+    });
+    let esi = srv.client(&clock());
+    assert!(matches!(esi.incursions(), Err(Error::Shape(_))));
+    assert!(matches!(esi.fw_systems(), Err(Error::Shape(_))));
+    assert!(matches!(esi.fw_stats(), Err(Error::Shape(_))));
+    assert!(esi.incursions().unwrap().rows.is_empty(), "the bad answer was not cached");
+    assert!(esi.fw_systems().unwrap().rows.is_empty());
+    assert!(esi.fw_stats().unwrap().rows.is_empty());
+}
+
+#[test]
 fn names_are_sent_as_a_json_post_and_the_same_ones_are_not_sent_twice() {
     let srv = StandIn::start(|h, _| {
         assert_eq!((h.method.as_str(), h.path.as_str()), ("POST", "/latest/universe/ids/"));

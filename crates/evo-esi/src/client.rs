@@ -2,9 +2,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::model::Incursion;
 use crate::model::{
-    Affiliation, Character, HistoryDay, Ids, MarketOrder, Named, PriceRow, SystemIndices, parse_affiliations, parse_character, parse_history,
-    parse_industry_systems, parse_names, parse_orders, parse_prices, parse_universe_ids,
+    Affiliation, Character, FwStat, FwSystem, HistoryDay, Ids, MarketOrder, Named, PriceRow, SystemIndices, parse_affiliations, parse_character,
+    parse_fw_stats, parse_fw_systems, parse_history, parse_incursions, parse_industry_systems, parse_names, parse_orders, parse_prices, parse_universe_ids,
 };
 
 /// who is asking: the app and its page, nothing about the person using it
@@ -111,6 +112,14 @@ pub struct Prices {
 #[derive(Clone, Debug, PartialEq)]
 pub struct IndustrySystems {
     pub systems: Vec<SystemIndices>,
+    pub fetched: u64,
+    pub expires: u64,
+}
+
+/// the rows of one of the war routes, with when they were read and when ESI says to read them again
+#[derive(Clone, Debug, PartialEq)]
+pub struct Listing<T> {
+    pub rows: Vec<T>,
     pub fetched: u64,
     pub expires: u64,
 }
@@ -336,6 +345,24 @@ impl Esi {
     pub fn industry_systems(&self) -> Result<IndustrySystems, Error> {
         let (body, fetched, expires) = self.text("/industry/systems/", |b| parse_industry_systems(b).map(drop))?;
         Ok(IndustrySystems { systems: parse_industry_systems(&body)?, fetched, expires })
+    }
+
+    /// `/incursions/`: the incursions of Sansha's Nation on the board now
+    pub fn incursions(&self) -> Result<Listing<Incursion>, Error> {
+        let (body, fetched, expires) = self.text("/incursions/", |b| parse_incursions(b).map(drop))?;
+        Ok(Listing { rows: parse_incursions(&body)?, fetched, expires })
+    }
+
+    /// `/fw/systems/`: the hundred and sixty systems of the faction warfare zone
+    pub fn fw_systems(&self) -> Result<Listing<FwSystem>, Error> {
+        let (body, fetched, expires) = self.text("/fw/systems/", |b| parse_fw_systems(b).map(drop))?;
+        Ok(Listing { rows: parse_fw_systems(&body)?, fetched, expires })
+    }
+
+    /// `/fw/stats/`: the scoreboard of each faction
+    pub fn fw_stats(&self) -> Result<Listing<FwStat>, Error> {
+        let (body, fetched, expires) = self.text("/fw/stats/", |b| parse_fw_stats(b).map(drop))?;
+        Ok(Listing { rows: parse_fw_stats(&body)?, fetched, expires })
     }
 
     /// the daily history of a type in a region

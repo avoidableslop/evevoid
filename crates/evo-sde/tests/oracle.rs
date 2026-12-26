@@ -13,6 +13,7 @@ fn the_counts_are_eves() {
     let c = &f["counts"];
     let n = |k: &str| c[k].as_u64().unwrap() as usize;
     assert_eq!(Sde::get().counts(), [n("types"), n("groups"), n("regions"), n("systems"), n("stations")]);
+    assert_eq!(Sde::get().constellation_count(), n("constellations"));
     assert_eq!(Sde::get().build, f["build"].as_u64().unwrap().to_string(), "the build the text says it was made from");
 }
 
@@ -38,9 +39,20 @@ fn every_sampled_record_is_what_eves_file_has() {
     for x in regions {
         assert_eq!(sde.region(x["i"].as_u64().unwrap() as u32).unwrap().name, x["n"].as_str().unwrap());
     }
+    let constellations = r["constellations"].as_array().unwrap();
+    assert_eq!(sde.constellation_count(), constellations.len());
+    for c in constellations {
+        let got = sde.constellation(c["i"].as_u64().unwrap() as u32).unwrap();
+        assert_eq!((got.name, u64::from(got.region)), (c["n"].as_str().unwrap(), c["r"].as_u64().unwrap()));
+    }
     for s in r["systems"].as_array().unwrap() {
         let got = sde.system(s["i"].as_u64().unwrap() as u32).unwrap();
-        assert_eq!((got.name, u64::from(got.region), got.security), (s["n"].as_str().unwrap(), s["r"].as_u64().unwrap(), s["s"].as_f64()));
+        assert_eq!(
+            (got.name, u64::from(got.region), u64::from(got.constellation), got.security),
+            (s["n"].as_str().unwrap(), s["r"].as_u64().unwrap(), s["c"].as_u64().unwrap(), s["s"].as_f64())
+        );
+        let home = sde.constellation(got.constellation).expect("a system's constellation exists");
+        assert_eq!(home.region, got.region, "a system and its constellation share a region");
     }
     for s in r["stations"].as_array().unwrap() {
         let got = sde.station(s["i"].as_u64().unwrap() as u32).unwrap();
@@ -84,6 +96,17 @@ fn the_hubs_and_the_places_of_books_are_eves() {
 }
 
 #[test]
+fn a_system_knows_its_constellation_and_that_its_region() {
+    let sde = Sde::get();
+    let jita = sde.system(30000142).unwrap();
+    assert_eq!(jita.name, "Jita");
+    let con = sde.constellation(jita.constellation).unwrap();
+    assert_eq!(con.name, "Kimotoro");
+    assert_eq!(sde.region(con.region).unwrap().name, "The Forge");
+    assert!(sde.constellation(0).is_none());
+}
+
+#[test]
 fn the_market_tree_walks_up_to_a_root() {
     let sde = Sde::get();
     let trit = sde.ty(34).unwrap();
@@ -99,6 +122,8 @@ fn a_damaged_file_is_refused_with_the_line() {
     for (text, want) in [
         ("#types\tid\n\t1\tName\tx\t0\t\n", "line 2: group is not a number"),
         ("#types\tid\n\t1\tName\t1\t0\n", "line 2: 4 fields, wanted 5"),
+        ("#systems\tid\n\t1\tName\t1\t0.5\n", "line 2: 4 fields, wanted 5"),
+        ("#constellations\tid\n\t1\tName\n", "line 2: 2 fields, wanted 3"),
         ("\t1\tName\t1\t0\t\n", "line 1: a row before any section"),
         ("#unknown\n", "line 1: a section called"),
         ("#types\tid\nno tab here\n", "line 2: a row that does not start with a tab"),

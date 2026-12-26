@@ -37,8 +37,10 @@ out.push(`#market groups\tid\tname\tparent`);
 for (const g of groups) out.push(["", g.i, clean(g.n), g.p ?? 0].join("\t"));
 out.push(`#regions\tid\tname`);
 for (const r of universe.regions) out.push(["", r.i, clean(r.n)].join("\t"));
-out.push(`#systems\tid\tname\tregion\tsecurity`);
-for (const s of universe.systems) out.push(["", s.i, clean(s.n), universe.regions[s.r].i, num(s.s)].join("\t"));
+out.push(`#constellations\tid\tname\tregion`);
+for (const c of universe.consts) out.push(["", c.i, clean(c.n), universe.regions[c.r].i].join("\t"));
+out.push(`#systems\tid\tname\tregion\tconstellation\tsecurity`);
+for (const s of universe.systems) out.push(["", s.i, clean(s.n), universe.regions[s.r].i, universe.consts[s.c].i, num(s.s)].join("\t"));
 out.push(`#stations\tid\tname\tsystem\tregion`);
 for (const s of stations) out.push(["", s.i, clean(s.n), s.s, s.r].join("\t"));
 writeFileSync(new URL("../crates/evo-sde/data/sde.tsv", import.meta.url), out.join("\n") + "\n");
@@ -71,12 +73,13 @@ const records = {
   types: [...sample(types, 300), ...types.filter((t) => /[^\x20-\x7e]/.test(t.n)).slice(0, 20), types[0], types[types.length - 1]].map((t) => ({ i: t.i, n: t.n, g: t.g ?? 0, m: t.m ?? 0, v: t.v ?? null })),
   groups: sample(groups, 80).map((g) => ({ i: g.i, n: g.n, p: g.p ?? 0 })),
   regions: universe.regions,
-  systems: sample(universe.systems, 150).map((s) => ({ i: s.i, n: s.n, r: universe.regions[s.r].i, s: s.s ?? null })),
+  constellations: universe.consts.map((c) => ({ i: c.i, n: c.n, r: universe.regions[c.r].i })),
+  systems: sample(universe.systems, 150).map((s) => ({ i: s.i, n: s.n, r: universe.regions[s.r].i, c: universe.consts[s.c].i, s: s.s ?? null })),
   stations: sample(stations, 150).map((s) => ({ i: s.i, n: s.n, s: s.s, r: s.r })),
 };
-const counts = { types: types.length, groups: groups.length, regions: universe.regions.length, systems: universe.systems.length, stations: stations.length };
+const counts = { types: types.length, groups: groups.length, regions: universe.regions.length, constellations: universe.consts.length, systems: universe.systems.length, stations: stations.length };
 writeFileSync(
   new URL("../crates/evo-sde/tests/fixtures/sde-oracle.json", import.meta.url),
   JSON.stringify({ source: "eve public/data + src/lib/eve/type-search.ts, executed", build: meta.build, counts, search, records }) + "\n",
 );
-console.log(`${types.length} types, ${groups.length} market groups, ${universe.regions.length} regions, ${universe.systems.length} systems, ${stations.length} stations; ${search.length} searches`);
+console.log(`${types.length} types, ${groups.length} market groups, ${universe.regions.length} regions, ${universe.consts.length} constellations, ${universe.systems.length} systems, ${stations.length} stations; ${search.length} searches`);

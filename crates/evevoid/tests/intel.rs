@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex, mpsc};
 
 use common::{IntelFails, intel_feed, intel_feed_failing};
 use egui_kittest::{Harness, SnapshotResults, kittest::Queryable};
-use evevoid::intel::model::{ContactCol, Dir, PilotCol, SigCol};
+use evevoid::grid::Dir;
+use evevoid::intel::model::{ContactCol, PilotCol, SigCol};
 use evevoid::{App, View, app::Options, desk::feed::Feed};
 use evo_esi::{Esi, Reply, Transport};
 use evo_intel::Paste;

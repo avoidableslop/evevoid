@@ -55,6 +55,44 @@ impl SystemIndices {
     }
 }
 
+/// one row of `/incursions/`: an incursion of Sansha's Nation, its staging system and how far it has got
+#[derive(Clone, Debug, PartialEq)]
+pub struct Incursion {
+    pub constellation_id: u32,
+    pub faction_id: u32,
+    pub has_boss: bool,
+    pub infested: Vec<u32>,
+    /// 0 to 1
+    pub influence: f64,
+    pub staging_id: u32,
+    /// `established`, `mobilizing` or `withdrawing`
+    pub state: String,
+}
+
+/// one row of `/fw/systems/`: a system of the war zone, who owns it, who holds it, and how far the holder is from flipping it
+#[derive(Clone, Debug, PartialEq)]
+pub struct FwSystem {
+    pub system_id: u32,
+    /// `uncontested`, `contested`, `vulnerable` or `captured`
+    pub contested: String,
+    pub owner: Option<u32>,
+    pub occupier: Option<u32>,
+    /// a row that lacks it counts as none
+    pub victory_points: f64,
+    /// a row that lacks it counts as none (and then there is no way to tell how far a system is)
+    pub threshold: f64,
+}
+
+/// one row of `/fw/stats/`: what a faction did last week, and how many pilots and systems it has
+#[derive(Clone, Debug, PartialEq)]
+pub struct FwStat {
+    pub faction_id: u32,
+    pub pilots: f64,
+    pub systems_controlled: f64,
+    pub kills_last_week: f64,
+    pub victory_points_last_week: f64,
+}
+
 /// an id and its name, as `/universe/ids/` gives them
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NamedId {
@@ -199,6 +237,77 @@ pub fn parse_industry_systems(body: &str) -> Result<Vec<SystemIndices>, Error> {
             indices.push((activity.to_string(), price(c, "cost_index").ok_or_else(|| bad("cost_indices.cost_index"))?));
         }
         out.push(SystemIndices { system_id: small(s, "solar_system_id").ok_or_else(|| bad("solar_system_id"))?, indices });
+    }
+    Ok(out)
+}
+
+fn rows(body: &str, what: &str) -> Result<Vec<Value>, Error> {
+    let v: Value = serde_json::from_str(body).map_err(|e| Error::Shape(format!("{what}: not JSON: {e}")))?;
+    match v {
+        Value::Array(a) => Ok(a),
+        _ => Err(Error::Shape(format!("{what}: not a list"))),
+    }
+}
+
+/// a number that is there, a finite one; a missing or null one is none, as `x ?? y` in eve's code reads it
+fn num(o: &Value, k: &str) -> Option<f64> {
+    o.get(k)?.as_f64().filter(|x| x.is_finite())
+}
+
+/// `/incursions/`
+pub fn parse_incursions(body: &str) -> Result<Vec<Incursion>, Error> {
+    let mut out = Vec::new();
+    for (i, r) in rows(body, "incursions")?.iter().enumerate() {
+        let bad = |f: &str| shape("incursions", i, f);
+        let infested = r.get("infested_solar_systems").and_then(Value::as_array).ok_or_else(|| bad("infested_solar_systems"))?;
+        let mut systems = Vec::with_capacity(infested.len());
+        for x in infested {
+            systems.push(x.as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(|| bad("infested_solar_systems"))?);
+        }
+        out.push(Incursion {
+            constellation_id: small(r, "constellation_id").ok_or_else(|| bad("constellation_id"))?,
+            faction_id: small(r, "faction_id").ok_or_else(|| bad("faction_id"))?,
+            has_boss: r.get("has_boss").and_then(Value::as_bool).ok_or_else(|| bad("has_boss"))?,
+            infested: systems,
+            influence: num(r, "influence").ok_or_else(|| bad("influence"))?,
+            staging_id: small(r, "staging_solar_system_id").ok_or_else(|| bad("staging_solar_system_id"))?,
+            state: r.get("state").and_then(Value::as_str).ok_or_else(|| bad("state"))?.to_string(),
+        });
+    }
+    Ok(out)
+}
+
+/// `/fw/systems/`
+pub fn parse_fw_systems(body: &str) -> Result<Vec<FwSystem>, Error> {
+    let mut out = Vec::new();
+    for (i, r) in rows(body, "fw systems")?.iter().enumerate() {
+        let bad = |f: &str| shape("fw systems", i, f);
+        out.push(FwSystem {
+            system_id: small(r, "solar_system_id").ok_or_else(|| bad("solar_system_id"))?,
+            contested: r.get("contested").and_then(Value::as_str).ok_or_else(|| bad("contested"))?.to_string(),
+            owner: small(r, "owner_faction_id"),
+            occupier: small(r, "occupier_faction_id"),
+            victory_points: num(r, "victory_points").unwrap_or(0.0),
+            threshold: num(r, "victory_points_threshold").unwrap_or(0.0),
+        });
+    }
+    Ok(out)
+}
+
+/// `/fw/stats/`: the tallies are nested (`kills.last_week`) in what ESI sends and flat in what eve's types declare; either is read, the
+/// nested one first
+pub fn parse_fw_stats(body: &str) -> Result<Vec<FwStat>, Error> {
+    let mut out = Vec::new();
+    for (i, r) in rows(body, "fw stats")?.iter().enumerate() {
+        let bad = |f: &str| shape("fw stats", i, f);
+        let nested = |group: &str| r.get(group).and_then(|g| num(g, "last_week"));
+        out.push(FwStat {
+            faction_id: small(r, "faction_id").ok_or_else(|| bad("faction_id"))?,
+            pilots: num(r, "pilots").unwrap_or(0.0),
+            systems_controlled: num(r, "systems_controlled").unwrap_or(0.0),
+            kills_last_week: nested("kills").or_else(|| num(r, "kills_last_week")).unwrap_or(0.0),
+            victory_points_last_week: nested("victory_points").or_else(|| num(r, "victory_points_last_week")).unwrap_or(0.0),
+        });
     }
     Ok(out)
 }
@@ -386,6 +495,86 @@ mod tests {
             r#"[{"cost_indices":[]}]"#,
         ] {
             assert!(parse_industry_systems(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn incursions_are_read_and_a_row_that_lacks_a_field_is_refused() {
+        let body = r#"[{"constellation_id":20000017,"faction_id":500019,"has_boss":true,"infested_solar_systems":[30000119,30000120],"influence":0.5,"staging_solar_system_id":30000119,"state":"mobilizing","type":"Incursion"}]"#;
+        let i = parse_incursions(body).unwrap();
+        assert_eq!(
+            i,
+            [Incursion {
+                constellation_id: 20000017,
+                faction_id: 500019,
+                has_boss: true,
+                infested: vec![30000119, 30000120],
+                influence: 0.5,
+                staging_id: 30000119,
+                state: "mobilizing".into()
+            }]
+        );
+        assert!(parse_incursions("[]").unwrap().is_empty());
+        for bad in [
+            "{}",
+            "null",
+            "not json",
+            r#"[{"faction_id":1,"has_boss":true,"infested_solar_systems":[],"influence":0,"staging_solar_system_id":1,"state":"x"}]"#,
+            r#"[{"constellation_id":1,"faction_id":1,"infested_solar_systems":[],"influence":0,"staging_solar_system_id":1,"state":"x"}]"#,
+            r#"[{"constellation_id":1,"faction_id":1,"has_boss":false,"infested_solar_systems":"all","influence":0,"staging_solar_system_id":1,"state":"x"}]"#,
+            r#"[{"constellation_id":1,"faction_id":1,"has_boss":false,"infested_solar_systems":[-1],"influence":0,"staging_solar_system_id":1,"state":"x"}]"#,
+            r#"[{"constellation_id":1,"faction_id":1,"has_boss":false,"infested_solar_systems":[],"influence":null,"staging_solar_system_id":1,"state":"x"}]"#,
+            r#"[{"constellation_id":1,"faction_id":1,"has_boss":false,"infested_solar_systems":[],"influence":0,"state":"x"}]"#,
+            r#"[{"constellation_id":1,"faction_id":1,"has_boss":false,"infested_solar_systems":[],"influence":0,"staging_solar_system_id":1}]"#,
+        ] {
+            assert!(parse_incursions(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn fw_systems_are_read_and_what_may_be_missing_counts_as_none() {
+        let body = r#"[{"contested":"contested","occupier_faction_id":500003,"owner_faction_id":500001,"solar_system_id":30002957,"victory_points":900,"victory_points_threshold":75000},
+            {"contested":"uncontested","solar_system_id":30000001}]"#;
+        let s = parse_fw_systems(body).unwrap();
+        assert_eq!(
+            s[0],
+            FwSystem {
+                system_id: 30002957,
+                contested: "contested".into(),
+                owner: Some(500001),
+                occupier: Some(500003),
+                victory_points: 900.0,
+                threshold: 75000.0
+            }
+        );
+        assert_eq!((s[1].owner, s[1].occupier, s[1].victory_points, s[1].threshold), (None, None, 0.0, 0.0));
+        for bad in [
+            "{}",
+            r#"[{"contested":"contested"}]"#,
+            r#"[{"solar_system_id":1}]"#,
+            r#"[{"solar_system_id":-1,"contested":"x"}]"#,
+            r#"[{"solar_system_id":1,"contested":5}]"#,
+        ] {
+            assert!(parse_fw_systems(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn fw_stats_are_read_nested_or_flat_and_the_nested_ones_win() {
+        let body = r#"[{"faction_id":500001,"kills":{"last_week":1873,"total":9,"yesterday":3},"pilots":57456,"systems_controlled":64,"victory_points":{"last_week":931142}},
+            {"faction_id":500002,"kills_last_week":7,"victory_points_last_week":8,"pilots":1},
+            {"faction_id":500003,"kills":{"last_week":5},"kills_last_week":7},
+            {"faction_id":500004,"kills":{"last_week":null},"kills_last_week":7},
+            {"faction_id":500010}]"#;
+        let s = parse_fw_stats(body).unwrap();
+        let t = |i: usize| (s[i].kills_last_week, s[i].victory_points_last_week, s[i].pilots, s[i].systems_controlled);
+        assert_eq!(t(0), (1873.0, 931142.0, 57456.0, 64.0));
+        assert_eq!(t(1), (7.0, 8.0, 1.0, 0.0), "flat tallies are read too");
+        assert_eq!(t(2).0, 5.0, "the nested one wins");
+        assert_eq!(t(3).0, 7.0, "a null one falls back to the flat one, as `??` does");
+        assert_eq!(t(4), (0.0, 0.0, 0.0, 0.0));
+        for bad in ["{}", r#"[{"pilots":1}]"#, r#"[{"faction_id":"x"}]"#] {
+            assert!(parse_fw_stats(bad).is_err(), "{bad}");
         }
     }
 

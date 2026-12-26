@@ -19,6 +19,7 @@ use crate::desk::{Desk, feed::Feed};
 use crate::home::Go;
 use crate::industry;
 use crate::intel;
+use crate::war;
 use crate::xcyos::{self, Act, Hooks};
 
 const PAGE_MAX: f32 = 1240.0;
@@ -96,6 +97,7 @@ pub struct App {
     desk: Desk,
     industry: industry::Desk,
     intel: intel::Desk,
+    war: war::Desk,
 }
 
 impl App {
@@ -137,6 +139,7 @@ impl App {
             desk: Desk::new(),
             industry: industry::Desk::new(),
             intel: intel::Desk::new(),
+            war: war::Desk::new(),
         };
         if let Some(b) = opts.background {
             app.store.background = b;
@@ -199,6 +202,11 @@ impl App {
     /// the intel desk (for tests)
     pub fn intel(&self) -> &intel::Desk {
         &self.intel
+    }
+
+    /// the war room desk (for tests)
+    pub fn war(&self) -> &war::Desk {
+        &self.war
     }
 
     /// the intel desk, to put a paste in its box (for tests)
@@ -367,6 +375,15 @@ impl App {
             View::Module(m, arg) if m.code == "INTEL" => {
                 let feed = self.feed.get_or_insert_with(|| Feed::live(ui.ctx().clone())).clone();
                 self.intel.show(ui, &feed, &arg);
+            }
+            View::Module(m, _) if m.code == "FW" || m.code == "INC" => {
+                let feed = self.feed.get_or_insert_with(|| Feed::live(ui.ctx().clone())).clone();
+                let animate = self.clock.is_none();
+                if m.code == "FW" {
+                    self.war.show_fw(ui, &feed, animate);
+                } else {
+                    self.war.show_inc(ui, &feed, animate);
+                }
             }
             View::Module(m, arg) => crate::home::module_page(ui, m, &arg),
             View::Look => self.look_page(ui),

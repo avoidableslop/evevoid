@@ -369,3 +369,143 @@ pub const DSCAN_PASTE: &str = "Wren's Rifter\tRifter\t4.2 AU\nSable Court\tCatal
 
 /// a probe scan
 pub const SIGS_PASTE: &str = "KQT-481\tCosmic Signature\tGas Site\t12.5%\nBHN-209\tCosmic Signature\tCombat Site\t100.0%\nVLD-775\tCosmic Signature\tData Site\t45.2%\nPAZ-014\tCosmic Signature\tRelic Site\t0.0%\nXEW-366\tCosmic Signature\tWormhole\t\nRTM-902\tCosmic Signature\tCombat Site\t87.5%";
+
+// ---- the war room's stand-in -----------------------------------------------------------------------------------------------------------
+//
+// A war made up from the game's own map: a hundred and sixty systems (the first low and high security systems by number, which is as good
+// as any) each held by one of the four militias, with invented victory points, and four invented militias' tallies, and three incursions
+// in constellations picked by number. The places are real names of the game's map; the war on them is not. Nothing here is a reading of
+// ESI.
+
+/// which of the war stand-in's routes fail, and what it says when they do not
+#[derive(Clone, Copy, Default)]
+pub struct WarWorld {
+    pub systems_fail: bool,
+    pub stats_fail: bool,
+    pub incursions_fail: bool,
+    /// every system is quiet: nothing is under attack
+    pub calm: bool,
+    /// the board has no incursion
+    pub no_incursions: bool,
+    /// the stats answer lists no militia
+    pub no_militias: bool,
+    /// the board has one incursion, with its boss
+    pub one_incursion: bool,
+}
+
+/// the systems of the made-up war: the first hundred and sixty of the map that are not null security, by number
+fn war_systems() -> Vec<u32> {
+    let sde = Sde::get();
+    (30_000_001..30_005_500).filter(|id| sde.system(*id).is_some_and(|s| s.security.is_some_and(|x| x > 0.0))).take(160).collect()
+}
+
+fn war_systems_json(calm: bool) -> String {
+    let rows: Vec<String> = war_systems()
+        .iter()
+        .map(|id| {
+            let h = mix(u64::from(*id) ^ 0x77);
+            let occupier = MILITIA_IDS[(h % 4) as usize];
+            let owner = if (h >> 8) % 10 < 7 { occupier } else { MILITIA_IDS[((h >> 12) % 4) as usize] };
+            let threshold = 30_000 + (h >> 20) % 40_000;
+            let (state, vp) = match (h >> 32) % 20 {
+                _ if calm => ("uncontested", 0),
+                0..=10 => ("uncontested", 0),
+                11..=15 => ("contested", (h >> 40) % threshold),
+                16..=18 => ("vulnerable", threshold - (h >> 40) % (threshold / 5)),
+                _ => ("captured", threshold + (h >> 40) % (threshold / 10)),
+            };
+            format!(
+                r#"{{"contested":"{state}","occupier_faction_id":{occupier},"owner_faction_id":{owner},"solar_system_id":{id},"victory_points":{vp},"victory_points_threshold":{threshold}}}"#
+            )
+        })
+        .collect();
+    format!("[{}]", rows.join(","))
+}
+
+/// how many of the made-up war's systems each militia holds (the occupier)
+fn war_held(id: u64) -> usize {
+    war_systems().iter().filter(|s| MILITIA_IDS[(mix(u64::from(**s) ^ 0x77) % 4) as usize] == id).count()
+}
+
+const MILITIA_IDS: [u64; 4] = [500001, 500002, 500003, 500004];
+
+fn war_stats_json() -> String {
+    let rows: Vec<String> = [(500001u64, 31_204u64, 2_901_000u64, 188u64), (500002, 28_877, 3_340_000, 191), (500003, 17_642, 1_660_000, 152), (500004, 24_310, 2_480_000, 177)]
+        .iter()
+        .enumerate()
+        .map(|(i, (id, kills, points, pilots))| {
+            format!(
+                r#"{{"faction_id":{id},"kills":{{"last_week":{kills},"total":{},"yesterday":{}}},"pilots":{},"systems_controlled":{},"victory_points":{{"last_week":{points},"total":{},"yesterday":{}}}}}"#,
+                kills * 40,
+                kills / 7,
+                pilots * 31 + i as u64 * 17,
+                war_held(*id),
+                points * 40,
+                points / 7
+            )
+        })
+        .collect();
+    format!("[{}]", rows.join(","))
+}
+
+/// three incursions, in constellations of the map picked by number, each staging in a system of its own constellation
+fn incursions_json(only_one: bool) -> String {
+    let sde = Sde::get();
+    let pick = |from: u32| -> Vec<u32> {
+        let first = (from..30_005_500).find(|id| sde.system(*id).is_some_and(|s| s.security.is_some_and(|x| x > 0.45))).expect("a system");
+        let con = sde.system(first).expect("a system").constellation;
+        (first..30_005_500).filter(|id| sde.system(*id).is_some_and(|s| s.constellation == con)).collect()
+    };
+    let rows: Vec<String> = [(30_000_900u32, "established", 0.25f64, false), (30_001_900, "mobilizing", 0.675, true), (30_003_000, "withdrawing", 0.084, true)]
+        .iter()
+        .skip(usize::from(only_one))
+        .take(if only_one { 1 } else { 3 })
+        .map(|(from, state, influence, boss)| {
+            let systems = pick(*from);
+            let con = sde.system(systems[0]).expect("a system").constellation;
+            let list: Vec<String> = systems.iter().take(7).map(u32::to_string).collect();
+            format!(
+                r#"{{"constellation_id":{con},"faction_id":500019,"has_boss":{boss},"infested_solar_systems":[{}],"influence":{influence},"staging_solar_system_id":{},"state":"{state}","type":"Incursion"}}"#,
+                list.join(","),
+                systems[0]
+            )
+        })
+        .collect();
+    format!("[{}]", rows.join(","))
+}
+
+struct War {
+    world: WarWorld,
+}
+
+impl Transport for War {
+    fn get(&self, url: &str, _etag: Option<&str>) -> Result<Reply, String> {
+        let path = url.split("/latest").nth(1).ok_or("not an ESI route")?;
+        let w = self.world;
+        let (fails, body) = match path.trim_end_matches('/') {
+            "/fw/systems" => (w.systems_fail, war_systems_json(w.calm)),
+            "/fw/stats" => (w.stats_fail, if w.no_militias { "[]".to_string() } else { war_stats_json() }),
+            "/incursions" => (w.incursions_fail, if w.no_incursions { "[]".to_string() } else { incursions_json(w.one_incursion) }),
+            other => return Err(format!("no route {other}")),
+        };
+        if fails {
+            return Err("connection refused (the war stand-in's route is down)".into());
+        }
+        Ok(Reply { status: 200, expires: Some(NOW + 300), body, ..Reply::default() })
+    }
+
+    fn post(&self, _url: &str, _body: &str) -> Result<Reply, String> {
+        Err("this stand-in takes no POST".into())
+    }
+}
+
+/// a made-up war, every route answering
+pub fn war_feed() -> Feed {
+    war_feed_with(WarWorld::default())
+}
+
+/// the same, with the routes named failing or the board bare
+pub fn war_feed_with(world: WarWorld) -> Feed {
+    let esi = Esi::new("http://sample/latest", Box::new(War { world }), Box::new(|| NOW));
+    Feed::inline(Arc::new(esi), || NOW)
+}

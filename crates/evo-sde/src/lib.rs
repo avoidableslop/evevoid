@@ -1,5 +1,5 @@
 //! The game data of the market desk, baked into the binary: every item type with its group and volume, the market-group tree, the regions,
-//! the systems with their security, and the NPC stations. It is read from `data/sde.tsv`, which `tools/gen-sde.mjs` makes from eve's own
+//! the constellations, the systems with their security and constellation, and the NPC stations. It is read from `data/sde.tsv`, which `tools/gen-sde.mjs` makes from eve's own
 //! baked files (themselves made from CCP's static-data export), so evevoid and eve.xcy.cx never disagree about what an item is called.
 //!
 //! Names borrow from the embedded text: nothing is copied, and the one parse at first use takes a few milliseconds.
@@ -45,11 +45,19 @@ pub struct Region {
     pub name: &'static str,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Constellation {
+    pub id: u32,
+    pub name: &'static str,
+    pub region: u32,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct System {
     pub id: u32,
     pub name: &'static str,
     pub region: u32,
+    pub constellation: u32,
     pub security: Option<f64>,
 }
 
@@ -66,6 +74,7 @@ pub struct Sde {
     type_at: HashMap<u32, u32>,
     groups: HashMap<u32, MarketGroup>,
     regions: Vec<Region>,
+    constellations: HashMap<u32, Constellation>,
     systems: HashMap<u32, System>,
     stations: HashMap<u32, Station>,
     /// the build of CCP's export this was made from
@@ -102,6 +111,7 @@ impl Sde {
             type_at: HashMap::new(),
             groups: HashMap::new(),
             regions: Vec::new(),
+            constellations: HashMap::new(),
             systems: HashMap::new(),
             stations: HashMap::new(),
             build: "",
@@ -112,6 +122,7 @@ impl Sde {
             Types,
             Groups,
             Regions,
+            Constellations,
             Systems,
             Stations,
         }
@@ -128,6 +139,7 @@ impl Sde {
                     "types" => Sec::Types,
                     "market groups" => Sec::Groups,
                     "regions" => Sec::Regions,
+                    "constellations" => Sec::Constellations,
                     "systems" => Sec::Systems,
                     "stations" => Sec::Stations,
                     other => return Err(ParseError(format!("line {n}: a section called {other:?}"))),
@@ -146,7 +158,8 @@ impl Sde {
                 Sec::Types => 5,
                 Sec::Groups => 3,
                 Sec::Regions => 2,
-                Sec::Systems => 4,
+                Sec::Constellations => 3,
+                Sec::Systems => 5,
                 Sec::Stations => 4,
             };
             if f.len() != need {
@@ -169,8 +182,18 @@ impl Sde {
                     sde.groups.insert(g.id, g);
                 }
                 Sec::Regions => sde.regions.push(Region { id: num(f[0], "region id", n)?, name: f[1] }),
+                Sec::Constellations => {
+                    let c = Constellation { id: num(f[0], "constellation id", n)?, name: f[1], region: num(f[2], "region", n)? };
+                    sde.constellations.insert(c.id, c);
+                }
                 Sec::Systems => {
-                    let s = System { id: num(f[0], "system id", n)?, name: f[1], region: num(f[2], "region", n)?, security: opt_f64(f[3], "security", n)? };
+                    let s = System {
+                        id: num(f[0], "system id", n)?,
+                        name: f[1],
+                        region: num(f[2], "region", n)?,
+                        constellation: num(f[3], "constellation", n)?,
+                        security: opt_f64(f[4], "security", n)?,
+                    };
                     sde.systems.insert(s.id, s);
                 }
                 Sec::Stations => {
@@ -222,6 +245,14 @@ impl Sde {
 
     pub fn region(&self, id: u32) -> Option<&Region> {
         self.regions.iter().find(|r| r.id == id)
+    }
+
+    pub fn constellation(&self, id: u32) -> Option<&Constellation> {
+        self.constellations.get(&id)
+    }
+
+    pub fn constellation_count(&self) -> usize {
+        self.constellations.len()
     }
 
     pub fn system(&self, id: u32) -> Option<&System> {
