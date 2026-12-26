@@ -8,7 +8,7 @@ revision=1
 archs="x86_64"
 build_style=cargo
 hostmakedepends="rust cargo"
-depends="vulkan-loader wayland libxkbcommon"
+depends="vulkan-loader wayland libxkbcommon dbus xdg-utils"
 short_desc="EVE Online market, industry, intel and war desks, native for xcyOS"
 maintainer="TODO <todo@invalid>"
 license="MIT"
@@ -38,5 +38,8 @@ do_install() {
 	vbin packaging/evevoid-launch evevoid
 	vinstall packaging/cx.xcy.evevoid.desktop 644 usr/share/applications
 	vinstall packaging/cx.xcy.evevoid.svg 644 usr/share/icons/hicolor/scalable/apps
+	# xcysh's launcher reads usr/share/xcywm/integrations/*.json; the program writes its own manifest
+	target-v3/${RUST_TARGET}/release/evevoid hooks print manifest > ${wrksrc}/evevoid-integration.json
+	vinstall ${wrksrc}/evevoid-integration.json 644 usr/share/xcywm/integrations evevoid.json
 	vlicense LICENSE
 }

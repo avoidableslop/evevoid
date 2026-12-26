@@ -14,7 +14,7 @@ fn settings(kind: Kind, theme: &str, light: bool) -> Settings {
 }
 
 fn harness(s: Settings, view: Option<View>) -> Harness<'static, App> {
-    let app = App::new(&egui::Context::default(), Options { fixed: Some(s), view });
+    let app = App::new(&egui::Context::default(), Options { fixed: Some(s), view, snapshot: Some(evevoid::xcyos::Snapshot::sample()), ..Options::default() });
     Harness::builder().with_size(egui::vec2(SIZE.0, SIZE.1)).with_pixels_per_point(1.0).wgpu().build_ui_state(|ui, app| app.show(ui), app)
 }
 
@@ -40,6 +40,7 @@ fn every_page_in_every_style() {
     for kind in Kind::ALL {
         shoot(&mut r, kind, "noir", false, "home", None);
         shoot(&mut r, kind, "noir", false, "look", Some(View::Look));
+        shoot(&mut r, kind, "noir", false, "xcyos", Some(View::Xcyos));
         shoot(&mut r, kind, "noir", false, "module", Some(market()));
     }
     r.unwrap();

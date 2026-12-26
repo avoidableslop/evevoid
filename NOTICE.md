@@ -6,6 +6,8 @@ evevoid is MIT licensed ([LICENSE](LICENSE)). It carries, or is built from, the 
 
 `crates/evo-theme/src/theme.rs` and `style.rs`, and the drawing primitives in `crates/evo-ui/src/cv.rs`, are ported from **xcywm-px**, the drawing library of oxcyde, the xcyOS desktop (MIT). The theme maths is the original's, line for line; `tools/oracle/orig/` keeps the two original files, unchanged, so that the port can be checked against them (`cargo xtask oracle`, `crates/evo-theme/tests/oracle.rs`).
 
+`tools/oracle-hooks/orig/` keeps, unchanged, the manifest loader of oxcyde's shell (`integrations.rs`), the stock launcher manifests, the line parser of its bar scripts (an excerpt of `plugins.rs`) and `paths.rs` of `xcywm-px`, all MIT, so that what evevoid writes for the shell can be checked by the shell's own code (`cargo xtask hooks`, `crates/evo-hooks/tests/hooks.rs`). evevoid speaks oxcyde's documented wire protocols (the D-Bus interfaces and xcywm's line-based IPC) and does not link its GPL-licensed IPC crate.
+
 ## Fonts
 
 Bundled in `crates/evo-ui/assets/fonts`, each under the SIL Open Font License 1.1; the licence texts sit beside the files.

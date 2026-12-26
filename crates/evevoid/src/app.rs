@@ -7,12 +7,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use egui::{Align, Context, Frame, Id, Key, Layout, Margin, Modifiers, ScrollArea, Sense, Ui, UiBuilder, vec2};
-use evo_core::{MODULES, Module, resolve_command, search_modules};
+use evo_core::{AppPage, MODULES, Module, app_page, resolve_command, search_modules};
 use evo_theme::{Look, Settings};
 use evo_ui::cv::{BoxStyle, Cv, r};
 use evo_ui::widgets::{self, Tone, galley, label_galley};
 use evo_ui::{Skin, look_page};
 use evo_xcy::{Source, Store, Watcher};
+
+use crate::xcyos::{self, Act, Hooks};
 
 const PAGE_MAX: f32 = 1240.0;
 const SAVE_AFTER: Duration = Duration::from_millis(600);
@@ -21,13 +23,25 @@ const SAVE_AFTER: Duration = Duration::from_millis(600);
 pub enum View {
     Home,
     Look,
+    /// which parts of xcyOS evevoid is plugged into
+    Xcyos,
     Module(&'static Module, String),
+}
+
+/// the view a command opens, if the app knows it
+pub fn view_of(command: &str) -> Option<View> {
+    match app_page(command) {
+        Some(AppPage::Look) => Some(View::Look),
+        Some(AppPage::Xcyos) => Some(View::Xcyos),
+        None => resolve_command(command).map(|(m, arg)| if m.code == "HOME" { View::Home } else { View::Module(m, arg) }),
+    }
 }
 
 /// a thing the command line can offer
 #[derive(Clone, Copy)]
 enum Hit {
     Look,
+    Xcyos,
     Module(&'static Module),
 }
 
@@ -37,6 +51,10 @@ pub struct Options {
     /// use these settings and touch no file; no watcher either
     pub fixed: Option<Settings>,
     pub view: Option<View>,
+    /// the claim on being the one evevoid: with it the app also answers the session bus and xcywm (a run without it has no hooks)
+    pub launch: Option<xcyos::Launch>,
+    /// what the xcyOS page shows instead of asking the system (pictures and tests)
+    pub snapshot: Option<xcyos::Snapshot>,
 }
 
 pub struct App {
@@ -55,6 +73,8 @@ pub struct App {
     dirty: Arc<AtomicBool>,
     _watcher: Option<Watcher>,
     save_at: Option<Instant>,
+    hooks: Option<Hooks>,
+    snapshot: Option<xcyos::Snapshot>,
 }
 
 impl App {
@@ -87,6 +107,8 @@ impl App {
             dirty,
             _watcher: watcher,
             save_at: None,
+            hooks: if fixed { None } else { opts.launch.map(|l| Hooks::new(ctx, l)) },
+            snapshot: opts.snapshot,
         };
         match opts.fixed {
             Some(s) => {
@@ -153,6 +175,9 @@ impl App {
         if ["LOOK", "THEME", "STYLE", "SETTINGS", "PREFS"].iter().any(|w| w.starts_with(code)) {
             v.push(Hit::Look);
         }
+        if ["XCYOS", "HOOKS", "INTEGRATION"].iter().any(|w| w.starts_with(code)) {
+            v.push(Hit::Xcyos);
+        }
         v.extend(search_modules(&self.cmd).into_iter().take(8).map(Hit::Module));
         v.truncate(8);
         v
@@ -160,11 +185,16 @@ impl App {
 
     /// runs what was typed; false when it means nothing
     fn run(&mut self, raw: &str) -> bool {
-        let code = raw.trim().to_uppercase();
-        let first = code.split_whitespace().next().unwrap_or("");
-        if ["LOOK", "THEME", "STYLE", "SETTINGS", "PREFS"].contains(&first) {
-            self.view = View::Look;
-            return true;
+        match app_page(raw) {
+            Some(AppPage::Look) => {
+                self.view = View::Look;
+                return true;
+            }
+            Some(AppPage::Xcyos) => {
+                self.view = View::Xcyos;
+                return true;
+            }
+            None => {}
         }
         match resolve_command(raw) {
             Some((m, _)) if m.code == "HOME" => {
@@ -182,6 +212,7 @@ impl App {
     fn go_hit(&mut self, h: Hit) {
         self.view = match h {
             Hit::Look => View::Look,
+            Hit::Xcyos => View::Xcyos,
             Hit::Module(m) if m.code == "HOME" => View::Home,
             Hit::Module(m) => View::Module(m, String::new()),
         };
@@ -190,6 +221,9 @@ impl App {
     /// one frame
     pub fn show(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        if let Some(acts) = self.hooks.as_mut().map(Hooks::poll) {
+            self.apply(&ctx, acts);
+        }
         if !self.fixed && self.dirty.swap(false, Ordering::AcqRel) {
             self.reload();
         }
@@ -216,9 +250,45 @@ impl App {
             View::Home => crate::home::show(ui, &mut go),
             View::Module(m, arg) => crate::home::module_page(ui, m, &arg),
             View::Look => self.look_page(ui),
+            View::Xcyos => self.xcyos_page(ui),
         }
         if let Some(m) = go {
             self.go_hit(Hit::Module(m));
+        }
+    }
+
+    fn xcyos_page(&mut self, ui: &mut Ui) {
+        let snap = self.snapshot.clone().or_else(|| self.hooks.as_ref().map(Hooks::snapshot)).unwrap_or_else(xcyos::Snapshot::offline);
+        if let Some(a) = xcyos::page(ui, &snap) {
+            let acts = self.hooks.as_mut().map(|h| h.act(a)).unwrap_or_default();
+            self.apply(ui.ctx(), acts);
+        }
+    }
+
+    /// what the hooks asked the window to do
+    fn apply(&mut self, ctx: &Context, acts: Vec<Act>) {
+        for a in acts {
+            match a {
+                Act::Open(c) => {
+                    if !self.run(&c) {
+                        self.notice = Some(format!("no command called {c:?}"));
+                    }
+                }
+                Act::Focus => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    // a Wayland client cannot raise itself: xcywm can, and moves the camera to the window
+                    let _ = std::thread::Builder::new().name("xcywm-focus".into()).spawn(|| {
+                        let _ = evo_hooks::xcywm::focus_own();
+                    });
+                }
+                Act::Url(u) => {
+                    if let Err(e) = evo_hooks::link::open_in_browser(&u) {
+                        self.notice = Some(e);
+                    }
+                }
+                Act::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            }
         }
     }
 
@@ -266,7 +336,7 @@ impl App {
                         let on = match &self.view {
                             View::Home => m.code == "HOME",
                             View::Module(cur, _) => cur.code == m.code,
-                            View::Look => false,
+                            View::Look | View::Xcyos => false,
                         };
                         if widgets::button(ui, m.code, Tone::Ghost, on, true).clicked() {
                             self.go_hit(Hit::Module(m));
@@ -276,6 +346,9 @@ impl App {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if widgets::button(ui, "LOOK", Tone::Ghost, self.view == View::Look, true).clicked() {
                         self.view = View::Look;
+                    }
+                    if widgets::button(ui, "XCYOS", Tone::Ghost, self.view == View::Xcyos, true).clicked() {
+                        self.view = View::Xcyos;
                     }
                     self.command_line(ui);
                 });
@@ -390,6 +463,7 @@ impl App {
                 }
                 let (code, name) = match hit {
                     Hit::Look => ("LOOK", "Look: style, theme, dark or light".to_string()),
+                    Hit::Xcyos => ("XCYOS", "xcyOS integration: launcher, bar, tray, notifications".to_string()),
                     Hit::Module(m) => (m.code, format!("{}  ·  {}", m.name, m.desc)),
                 };
                 let g = galley(ui, code, &sk.faces.body, t.accent_text());

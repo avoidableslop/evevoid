@@ -1,0 +1,14 @@
+# 0006: how evevoid plugs into xcyOS
+
+xCy asked for "full native oxcyde / xcysh / xcywm / xcyOS deep integration". What that means in code was decided by reading what oxcyde reads, not by inventing a protocol.
+
+- **Standard interfaces only.** Notifications, the StatusNotifierItem tray with `dbusmenu`, and the Unity launcher entry are what xcysh already serves or watches, so evevoid works with any shell that does the same and needs nothing from xcysh that xcysh does not already do. Window control goes through xcywm's documented line-based IPC; its client crate is GPL, so evevoid writes the two requests it needs (`Focus`, `State`) itself.
+- **Files, not patches.** The launcher manifest, the bar script, the desktop entry and the autostart entry are plain files in the places oxcyde reads. `evevoid hooks install` writes them, `remove` takes back exactly those, and a file of the person's own under the same name is never touched.
+- **The window rule is printed, never applied.** `~/.config/xcywm/config.toml` belongs to the person, and a file there replaces the system one; rewriting it from an app would be a decision that is not evevoid's.
+- **Autostart is opt-in**, and so are the downtime alerts. oxcyde's default config turns XDG autostart off, and a card nobody asked for is a surprise.
+- **One instance by a socket, not by D-Bus activation.** An advisory lock (dropped by the kernel when the process dies) and a `0600` Unix socket in `$XDG_RUNTIME_DIR` need no service file, work before the bus is up, and answer in milliseconds. Links and launcher actions all end as one line of JSON to that socket.
+- **The blocking zbus client**, as the shell. No async runtime enters the program; one worker thread owns the connection and two blocked listener threads wake the window when there is news. When no bus or no shell is there, every request answers with the reason, and the XCYOS page shows it.
+- **Links are a grammar, not a shell.** `evevoid://`, a page of eve.xcy.cx and a typed command all pass through the same command grammar that eve's own 1,688-command parity test covers; anything it does not understand opens nothing, and only our own addresses are ever handed to the browser.
+- **Proof where it can be had.** The shell's manifest loader and bar parser are compiled and run on evevoid's files (`tools/oracle-hooks`). What they do not check (an unknown icon name or colour is drawn as a fallback without a word) is checked against the shell's own tables. The bus is tested against stand-ins with the shell's signatures; it has not been run against a live xcysh.
+
+**Alternatives dropped:** a D-Bus-activated service (more files, slower, needs the bus first), writing into `config.toml` (not ours), a private socket protocol to xcysh (it would work with nothing else), polling the compositor for window state (idle cost).

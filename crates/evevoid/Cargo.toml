@@ -13,10 +13,12 @@ path = "src/main.rs"
 
 [dependencies]
 evo-core = { path = "../evo-core" }
+evo-hooks = { path = "../evo-hooks" }
 evo-theme = { path = "../evo-theme" }
 evo-ui = { path = "../evo-ui" }
 evo-xcy = { path = "../evo-xcy" }
 egui = { version = "0.38.1", default-features = false }
+serde_json = { workspace = true }
 # Wayland and Vulkan, nothing else: no default features anywhere, and `cargo xtask scope` fails the gate if anything else gets in.
 eframe = { version = "0.38.1", default-features = false, features = ["wgpu_no_default_features", "wayland", "default_fonts", "accesskit", "clipboard"] }
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
@@ -24,6 +26,7 @@ winit = { version = "0.30.13", default-features = false, features = ["wayland", 
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 [dev-dependencies]
+tempfile = "3"
 egui_kittest = { version = "0.38.1", features = ["snapshot", "wgpu"] }
 
 [lints]

@@ -5,4 +5,4 @@
 pub mod modules;
 mod table;
 
-pub use modules::{GROUPS, Group, MODULES, Module, domain_of, module_at, resolve_command, search_modules};
+pub use modules::{AppPage, GROUPS, Group, MODULES, Module, app_page, domain_of, module_at, resolve_command, search_modules};

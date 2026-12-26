@@ -8,17 +8,17 @@
 
 ## Where it stands
 
-This is **stage 0**: the window, the look and the command line are done and checked; the desks themselves come over module by module.
+This is **stage 1**: the window, the look, the command line, the market maths and the whole xcyOS integration are done and checked; the desks themselves come over module by module.
 
 | | |
 |---|---|
-| **Done** | the window (winit on Wayland, egui on wgpu on Vulkan) · the whole xcyOS look: 3 styles × 15 themes × dark and light, following oxcyde or kept as evevoid's own · the command line (`Ctrl+K`) with the grammar of eve.xcy.cx · the 39-module registry and home screen · the local gate |
-| **Next** | the market core, ported from eve's TypeScript with parity fixtures, on baked data · the ESI client and sign-in with the secret kept in the desktop's keyring · the desks, starting with the market |
-| **Not verified yet** | speed on a Zen 4 or Zen 5 core · behaviour on real GPUs (everything here was drawn by a software Vulkan device) · a live xcywm session · a real EVE sign-in |
+| **Done** | the window (winit on Wayland, egui on wgpu on Vulkan) · the whole xcyOS look: 3 styles × 15 themes × dark and light, following oxcyde or kept as evevoid's own · the command line (`Ctrl+K`) with the grammar of eve.xcy.cx · the 39-module registry and home screen · the market maths: fees, order book, depth walk, 4,100 cases bit for bit against eve · **the xcyOS integration**: launcher actions, a bar and widget script, notifications, a tray with its menu, a dock badge, one instance, `evevoid://` links, the window rule, autostart · the local gate |
+| **Next** | the rest of eve's market code on baked data · the ESI client and sign-in with the secret kept in the desktop's keyring · the desks, starting with the market |
+| **Not verified yet** | speed on a Zen 4 or Zen 5 core · behaviour on real GPUs (everything here was drawn by a software Vulkan device) · a live xcywm and xcysh session: the hooks are tested against stand-ins written to the shell's own signatures, and the shell's own loader and parser are compiled and run on what evevoid writes, but nothing has run under a real oxcyde session yet · a real EVE sign-in |
 
 A module that is not ported opens a page that says so and links to its web version. Nothing is pretended.
 
-<p align="center"><img src="docs/art/proof.svg" alt="174 theme cases, 1688 commands, 135 paths, 38 pictures, 0 other backends" width="100%"></p>
+<p align="center"><img src="docs/art/proof.svg" alt="174 theme cases, 1688 commands, 135 paths, 4100 market cases, 41 shell actions, 10 bar lines, 41 pictures, 0 other backends" width="100%"></p>
 
 ## The look
 
@@ -35,6 +35,33 @@ Everything is drawn on whole physical pixels with no anti-aliasing, so a hairlin
 <p align="center"><img src="docs/art/look-contract.svg" alt="style.json feeds the follow-oxcyde switch; the result is one of three styles and fifteen themes" width="100%"></p>
 
 With **follow oxcyde** on (the default when xcyOS is there), evevoid reads `~/.config/xcywm/style.json` (and `style.evevoid.json` for what differs here) and changes the moment the file does, through inotify: no polling, no idle cost. Evevoid never writes into `~/.config/xcywm`. Turn it off on the **Look** page and the choice is evevoid's own, kept in `~/.config/evevoid/look.json`: style, theme, dark or light, your own accent, tint and lift, high contrast, the readability guard, animations.
+
+## Inside xcyOS
+
+evevoid plugs into oxcyde through the hooks oxcyde itself documents and reads, with no private protocol. Every file it writes is one you can read, and `evevoid hooks remove` takes back exactly what `evevoid hooks install` wrote and nothing else.
+
+| hook | what it does | where |
+|---|---|---|
+| **launcher** | 41 actions for xcysh's launcher: every module, the look page, this page | `~/.config/xcywm/integrations/evevoid.json` (a package puts it in `/usr/share/xcywm/integrations`) |
+| **bar and widget** | EVE time in the bar and a countdown in the hour before the 11:00 UTC downtime; also a source for the `script` widget | `~/.config/xcywm/scripts/evevoid` → module `x:evevoid` |
+| **notifications** | cards with urgency, buttons and a progress bar through `org.freedesktop.Notifications`; a click comes back and opens the window. Optional downtime alerts: a card ten minutes before, a countdown bar on the dock icon in the last hour | session bus |
+| **tray** | a status item with the pixel mark, a tooltip and a menu (show, market, look, xcyOS, the site, quit) | `org.kde.StatusNotifierItem`, `com.canonical.dbusmenu` |
+| **dock badge** | a count and a progress bar on the icon | `com.canonical.Unity.LauncherEntry` |
+| **app id and entry** | the Wayland `app_id` is `cx.xcy.evevoid`, the desktop entry has the same `StartupWMClass`, so window rules, the dock and session restore all mean this app | `~/.local/share/applications/cx.xcy.evevoid.desktop` |
+| **window rule** | printed, never installed: `~/.config/xcywm/config.toml` is yours, and a file there replaces the system one. `evevoid hooks print window-rule` | your `config.toml` |
+| **one instance** | a second start hands its request to the open window and leaves (3 ms); the window is raised through xcywm's IPC | `$XDG_RUNTIME_DIR/evevoid/` |
+| **links** | `evevoid://open/MKT%20TRITANIUM`, or a page of eve.xcy.cx such as `https://eve.xcy.cx/market?q=Tritanium`, opens its twin here | the desktop entry claims `x-scheme-handler/evevoid` |
+| **autostart** | an XDG autostart entry, only when you switch it on | `~/.config/autostart/` |
+
+```sh
+evevoid hooks install [--autostart]   # write the launcher manifest, the bar script and the desktop entry
+evevoid hooks doctor                  # which of them are live, and why not
+evevoid open MKT TRITANIUM            # or a link; hands over to the open window
+evevoid bar                           # one line for the bar
+evevoid notify "Hauler docked" --urgency low
+```
+
+The **XCYOS** page of the app shows the same checks live, with buttons to install, send a test card, test the badge and copy the window rule. Under it, the proof is not a claim: `tools/oracle-hooks` compiles xcysh's own manifest loader and bar-line parser, unchanged, and `cargo xtask hooks` stores what they make of evevoid's files; a test requires every action to load and every bar line to parse to exactly what evevoid meant.
 
 ## What it runs on
 
@@ -74,7 +101,7 @@ Both Zen builds compile and run: on an AVX-512 Intel machine each one drew a pic
 
 ## Working on it
 
-<p align="center"><img src="docs/art/architecture.svg" alt="The workspace: evo-theme, evo-core, evo-market, evo-xcy, evo-ui, evevoid, and what proves each" width="100%"></p>
+<p align="center"><img src="docs/art/architecture.svg" alt="The workspace: evo-theme, evo-core, evo-market, evo-xcy, evo-hooks, evo-ui, evevoid, and what proves each" width="100%"></p>
 
 | crate | what it is |
 |---|---|
@@ -82,8 +109,9 @@ Both Zen builds compile and run: on an AVX-512 Intel machine each one drew a pic
 | `evo-core` | the 39 modules and the command grammar, generated from eve's own `modules.ts`. Pure |
 | `evo-market` | eve's market maths: fees and taxes by skill and standing, the order book, the depth walk that finds how many units still pay. Pure, no dependencies; checked bit for bit against eve's own `market.ts` and `depth.ts` |
 | `evo-xcy` | where oxcyde's and evevoid's look files are, reading, atomic writing, the inotify watcher |
+| `evo-hooks` | the hooks above: manifest, bar line, links, one instance, xcywm's IPC, the files, and the session bus (notifications, tray, menu, badge). The shell's own loader and parser check what it writes |
 | `evo-ui` | the whole-pixel canvas and every widget, in all three styles, plus the Look page |
-| `evevoid` | the window, the command line, the home screen and the module pages |
+| `evevoid` | the window, the command line, the home screen, the XCYOS page and the module pages |
 | `xtask` | the gate and the generators |
 
 ```sh
@@ -93,17 +121,18 @@ cargo xtask pictures   # draw the golden pictures again (look at them before you
 cargo xtask oracle     # rebuild the theme fixture from tools/oracle (xcywm-px's own code, compiled and run)
 cargo xtask modules ../eve   # rebuild the module table and its fixture from a checkout of eve
 cargo xtask market ../eve    # rebuild the market fixture: eve's own market.ts and depth.ts, executed under node
+cargo xtask hooks      # rebuild the shell fixture: xcysh's own manifest loader and bar parser, compiled and run
 cargo xtask vendor     # rebuild vendor/ from the registry (see vendor/README.md)
 cargo xtask art        # redraw docs/art from the real theme maths
 ```
 
-**There is no hosted CI.** The gate is the local one, and it must pass before anything goes to `main`. Parity is proved by replaying other programs' answers, not by asserting it: `tests/fixtures/theme-oracle.json` is what xcysh's own code computes, `modules-oracle.json` and `market-oracle.json` are what eve's own code answers, and the 38 pictures in `crates/evevoid/tests/snapshots` are the app itself, drawn by Vulkan and compared pixel for pixel. The gate prefers the software Vulkan device (`mesa-vulkan-lavapipe`) for them so they are the same on every machine.
+**There is no hosted CI.** The gate is the local one, and it must pass before anything goes to `main`. Parity is proved by replaying other programs' answers, not by asserting it: `tests/fixtures/theme-oracle.json` is what xcysh's own code computes, `modules-oracle.json` and `market-oracle.json` are what eve's own code answers, `shell-oracle.json` is what xcysh's own loader and parser make of evevoid's files, and the 41 pictures in `crates/evevoid/tests/snapshots` are the app itself, drawn by Vulkan and compared pixel for pixel. The gate prefers the software Vulkan device (`mesa-vulkan-lavapipe`) for them so they are the same on every machine.
 
 The design, with its decisions and the open questions, is in [docs/DESIGN.md](docs/DESIGN.md); the reasons behind the big choices are in [docs/adr](docs/adr).
 
 ## Packaging
 
-`packaging/` holds the desktop entry, the icon, the launcher and a **draft, not yet built**, `xbps-src` template for Void. Package names and the template's checksum need a real run on a Void machine.
+`packaging/` holds the desktop entry, the icon, the launcher and a **draft, not yet built**, `xbps-src` template for Void, which also installs the launcher manifest where xcysh looks for it. Package names and the template's checksum need a real run on a Void machine.
 
 ## Licence
 

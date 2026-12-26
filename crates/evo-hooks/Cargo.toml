@@ -1,0 +1,25 @@
+[package]
+name = "evo-hooks"
+description = "evevoid's hooks into oxcyde and xcyOS: launcher actions, bar script, notifications, tray, dock badge, one instance, deep links, window rule"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+evo-core = { path = "../evo-core" }
+evo-xcy = { path = "../evo-xcy" }
+serde_json = { workspace = true }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+# the blocking client that oxcyde's own shell uses for the same buses
+zbus = "5.19"
+
+[dev-dependencies]
+tempfile = "3"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
+
+[lints]
+workspace = true

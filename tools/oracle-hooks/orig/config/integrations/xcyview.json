@@ -1,0 +1,2 @@
+{ "api": 1, "id": "xcyview", "name": "oxcyde View", "requires": "xcyview",
+  "actions": [ { "title": "просмотр картинок", "keywords": "images viewer pictures photos", "icon": "image", "command": ["xcyview"] } ] }

@@ -6,6 +6,7 @@
 //!   cargo xtask pictures   draw the golden pictures again (then look at them before committing)
 //!   cargo xtask oracle     rebuild the theme fixture from tools/oracle (compiles xcywm-px's own theme.rs)
 //!   cargo xtask modules DIR  rebuild the module table and its fixture from the eve checkout at DIR
+//!   cargo xtask hooks      rebuild the shell fixture: what xcysh's own loader and parser make of evevoid's manifest and bar lines
 //!   cargo xtask vendor     rebuild vendor/ from the registry (see vendor/README.md)
 //!   cargo xtask art        draw docs/art/*.svg from the real theme maths
 
@@ -28,6 +29,7 @@ fn main() -> ExitCode {
         "oracle" => oracle(),
         "modules" => modules(&rest),
         "market" => market(&rest),
+        "hooks" => hooks(),
         "vendor" => vendor(),
         "art" => art::run(&root()),
         _ => Err(format!("unknown task {what:?}; see the top of xtask/src/main.rs")),
@@ -103,8 +105,7 @@ fn pictures(update: bool) -> Res {
 
 fn oracle() -> Res {
     step("theme oracle: xcywm-px's own code, compiled and run");
-    let dir = root().join("tools/oracle");
-    let out = output(Command::new("cargo").args(["run", "--quiet", "--release"]).current_dir(&dir))?;
+    let out = output(Command::new("cargo").args(["run", "--quiet", "--release", "--manifest-path", "tools/oracle/Cargo.toml"]))?;
     fs::write(root().join("crates/evo-theme/tests/fixtures/theme-oracle.json"), out).map_err(|e| e.to_string())
 }
 
@@ -116,6 +117,38 @@ fn modules(rest: &[String]) -> Res {
 fn market(rest: &[String]) -> Res {
     let dir = rest.first().ok_or("cargo xtask market DIR, where DIR is the eve checkout")?;
     run(Command::new("node").args(["tools/gen-market.mjs", dir]))
+}
+
+/// the times a bar line is made for: either side of every edge of the countdown (a midnight UTC, then offsets into the day)
+pub const HOOK_TIMES: [u64; 10] = [
+    1_798_243_200,
+    1_798_243_200 + 9 * 3600 + 59 * 60 + 59,
+    1_798_243_200 + 10 * 3600,
+    1_798_243_200 + 10 * 3600 + 1,
+    1_798_243_200 + 10 * 3600 + 30 * 60,
+    1_798_243_200 + 10 * 3600 + 59 * 60,
+    1_798_243_200 + 10 * 3600 + 59 * 60 + 59,
+    1_798_243_200 + 11 * 3600,
+    1_798_243_200 + 11 * 3600 + 1,
+    1_798_243_200 + 23 * 3600 + 59 * 60,
+];
+
+/// oxcyde's shell loads `integrations/evevoid.json` and parses a bar script's lines with its own code; tools/oracle-hooks compiles exactly that
+/// code, so the verdict stored here is the shell's, not ours
+fn hooks() -> Res {
+    step("hooks oracle: the shell's manifest loader and bar-line parser, compiled and run");
+    let dir = root().join("target/hooks-oracle");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("integrations")).map_err(|e| e.to_string())?;
+    let manifest = evo_hooks::manifest::text();
+    fs::write(dir.join("integrations/evevoid.json"), &manifest).map_err(|e| e.to_string())?;
+    let lines: Vec<String> = HOOK_TIMES.iter().map(|t| evo_hooks::bar::line(*t).json()).collect();
+    fs::write(dir.join("bar-lines.txt"), lines.join("\n") + "\n").map_err(|e| e.to_string())?;
+    let out = output(Command::new("cargo").args(["run", "--quiet", "--release", "--manifest-path", "tools/oracle-hooks/Cargo.toml", "--"]).arg(&dir))?;
+    let verdict: serde_json::Value = serde_json::from_str(&out).map_err(|e| format!("the oracle's answer is not JSON: {e}"))?;
+    let fixture = serde_json::json!({ "times": HOOK_TIMES, "manifest": manifest, "lines": lines, "verdict": verdict });
+    let text = serde_json::to_string_pretty(&fixture).map_err(|e| e.to_string())? + "\n";
+    fs::write(root().join("crates/evo-hooks/tests/fixtures/shell-oracle.json"), text).map_err(|e| e.to_string())
 }
 
 // ---- launcher --------------------------------------------------------------------------------------------------------------

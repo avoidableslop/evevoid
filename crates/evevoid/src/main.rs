@@ -1,4 +1,5 @@
-//! Opens the window. `evevoid --shot out.png [--view home|look|MKT] [--style modern|terminal|pixel] [--theme noir…] [--light] [--size 1180x760]`
+//! Opens the window, or does one of the small jobs of `evevoid --help` (the bar line, the hooks, a notification) and exits.
+//! `evevoid --shot out.png [--view home|look|xcyos|MKT] [--style modern|terminal|pixel] [--theme noir…] [--light] [--size 1180x760]`
 //! draws one frame of one look and exits: the same code the window runs, for pictures and for checking a look without changing the person's.
 
 #[cfg(not(target_os = "linux"))]
@@ -8,52 +9,34 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use eframe::{egui, egui_wgpu, wgpu};
-use evevoid::{App, View, app::Options};
-
-struct Args {
-    shot: Option<String>,
-    view: Option<String>,
-    style: Option<String>,
-    theme: Option<String>,
-    light: bool,
-    size: (f32, f32),
-}
-
-fn args() -> Result<Args, String> {
-    let mut a = Args { shot: None, view: None, style: None, theme: None, light: false, size: (1180.0, 760.0) };
-    let mut it = std::env::args().skip(1);
-    while let Some(k) = it.next() {
-        let mut val = |what: &str| it.next().ok_or_else(|| format!("{k} needs {what}"));
-        match k.as_str() {
-            "--shot" => a.shot = Some(val("a file name")?),
-            "--view" => a.view = Some(val("home, look or a module code")?),
-            "--style" => a.style = Some(val("modern, terminal or pixel")?),
-            "--theme" => a.theme = Some(val("a theme name")?),
-            "--light" => a.light = true,
-            "--size" => {
-                let s = val("WxH")?;
-                let (w, h) = s.split_once('x').ok_or("--size is WIDTHxHEIGHT")?;
-                a.size = (w.parse().map_err(|_| "--size: a width")?, h.parse().map_err(|_| "--size: a height")?);
-            }
-            "--help" | "-h" => return Err("evevoid [--shot FILE] [--view home|look|CODE] [--style S] [--theme T] [--light] [--size WxH]".into()),
-            other => return Err(format!("unknown argument {other}; try --help")),
-        }
-    }
-    Ok(a)
-}
+use evevoid::cli::{self, Cmd};
+use evevoid::{App, View, app::Options, view_of, xcyos};
+use evo_hooks::files::Dirs;
 
 fn main() -> eframe::Result {
-    let a = match args() {
-        Ok(a) => a,
+    let g = match cli::parse(std::env::args().skip(1)) {
+        Ok(Cmd::Gui(g)) => g,
+        Ok(other) => std::process::exit(cli::run(&other, &Dirs::from_env(), &mut std::io::stdout(), &mut std::io::stderr())),
         Err(e) => {
-            eprintln!("{e}");
+            eprintln!("evevoid: {e}");
             std::process::exit(2);
+        }
+    };
+    // the one evevoid: a start that finds one running hands its request over and leaves (pictures never claim)
+    let launch = if g.shot.is_some() {
+        None
+    } else {
+        match xcyos::claim(g.target.clone()) {
+            None => return Ok(()),
+            Some(l) => Some(l),
         }
     };
     if std::env::var_os("WAYLAND_DISPLAY").is_none_or(|v| v.is_empty()) {
         eprintln!("evevoid draws on Wayland only, and WAYLAND_DISPLAY names no compositor. Start it from an oxcyde (xcywm) session.");
+        drop(launch);
         std::process::exit(1);
     }
+    let a = g;
     let opts = eframe::NativeOptions {
         // the Wayland connection, whatever else the environment names
         event_loop_builder: Some(Box::new(|b| {
@@ -68,12 +51,13 @@ fn main() -> eframe::Result {
         },
         viewport: egui::ViewportBuilder::default()
             .with_title("evevoid")
-            .with_app_id("cx.xcy.evevoid")
+            .with_app_id(evo_hooks::APP_ID)
             .with_inner_size([a.size.0, a.size.1])
             .with_min_inner_size([640.0, 420.0]),
         ..Default::default()
     };
     let frames = Arc::new(AtomicU8::new(0));
+    let mut launch = launch;
     eframe::run_native(
         "evevoid",
         opts,
@@ -90,11 +74,11 @@ fn main() -> eframe::Result {
                 s.light = Some(a.light);
                 o.fixed = Some(s);
             }
-            o.view = a.view.as_deref().map(|v| match v {
-                "home" => View::Home,
-                "look" => View::Look,
-                code => evo_core::resolve_command(code).map(|(m, arg)| View::Module(m, arg)).unwrap_or(View::Home),
-            });
+            o.view = a.view.as_deref().or(a.target.as_deref()).map(|v| view_of(v).unwrap_or(View::Home));
+            o.launch = launch.take();
+            if a.shot.is_some() && matches!(o.view, Some(View::Xcyos)) {
+                o.snapshot = Some(xcyos::Snapshot::sample());
+            }
             let app = App::new(&cc.egui_ctx, o);
             Ok(Box::new(Shot { app, shot: a.shot.clone(), frames: frames.clone() }))
         }),

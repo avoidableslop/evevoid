@@ -1,3 +1,4 @@
 /target
 /tools/oracle/target
 *.swp
+/tools/oracle-hooks/target

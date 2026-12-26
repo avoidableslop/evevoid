@@ -768,7 +768,7 @@ fn node(s: &mut Svg, x: f32, y: f32, w: f32, h: f32, title: &str, lines: &[&str]
 fn architecture() -> String {
     let l = look(Kind::Terminal, "noir", false);
     let t = l.theme;
-    let (w, h) = (1280.0, 540.0);
+    let (w, h) = (1280.0, 660.0);
     let mut s = Svg::new(w, h);
     s.rect(0.0, 0.0, w, h, t.bg);
     s.mono(32.0, 40.0, "WORKSPACE · WHO TALKS TO WHOM · WHAT PROVES EACH PART", t.text_faint, 12.0);
@@ -777,21 +777,23 @@ fn architecture() -> String {
     let flow = |s: &mut Svg, d: &str| s.path(d, None, Some((t.red, 1.4)), "class=\"flow\" marker-end=\"url(#ar)\"");
 
     // four rows: what is true on the left, the pure crates in the middle
-    let rows = [76.0_f32, 170.0, 264.0, 358.0];
+    let rows = [76.0_f32, 170.0, 264.0, 358.0, 452.0];
     node(&mut s, 32.0, rows[0], 262.0, 76.0, "xcywm-px", &["theme.rs + style.rs", "compiled unchanged"], &l, 2);
     node(&mut s, 32.0, rows[1], 262.0, 76.0, "eve  modules.ts", &["src/lib/modules.ts", "executed under node"], &l, 2);
     node(&mut s, 32.0, rows[2], 262.0, 76.0, "eve  market.ts + depth.ts", &["fees, books, the depth walk", "executed under node"], &l, 2);
     node(&mut s, 32.0, rows[3], 262.0, 76.0, "style.json", &["~/.config/xcywm", "read, never written"], &l, 2);
+    node(&mut s, 32.0, rows[4], 262.0, 76.0, "xcysh  integrations.rs", &["manifest loader, bar-line parser", "compiled unchanged"], &l, 2);
     node(&mut s, 400.0, rows[0], 250.0, 76.0, "evo-theme", &["palettes · themes · looks", "pure: no window, no file"], &l, 0);
     node(&mut s, 400.0, rows[1], 250.0, 76.0, "evo-core", &["39 modules · command grammar", "pure: no window, no file"], &l, 0);
     node(&mut s, 400.0, rows[2], 250.0, 76.0, "evo-market", &["fees · order book · depth walk", "pure: no window, no file"], &l, 0);
     node(&mut s, 400.0, rows[3], 250.0, 76.0, "evo-xcy", &["xdg paths · look files", "inotify, zero idle cost"], &l, 0);
+    node(&mut s, 400.0, rows[4], 250.0, 76.0, "evo-hooks", &["launcher · bar · tray · cards", "one instance · links · IPC"], &l, 0);
     node(&mut s, 750.0, rows[0], 220.0, 76.0, "evo-ui", &["whole-pixel canvas", "widgets in 3 styles"], &l, 0);
-    node(&mut s, 1030.0, 170.0, 218.0, 170.0, "evevoid", &["window · command line", "home · look · modules", "wayland + vulkan"], &l, 1);
+    node(&mut s, 1030.0, 170.0, 218.0, 240.0, "evevoid", &["window · command line", "home · look · modules", "xcyOS page · alerts", "wayland + vulkan"], &l, 1);
     // proofs under the pure crates
-    s.mono(400.0, 470.0, "174 theme cases · 1,688 commands · 135 paths", t.text_dim, 12.0);
-    s.mono(400.0, 490.0, "4,100 market cases · 38 pictures", t.text_dim, 12.0);
-    s.mono(400.0, 512.0, "each one replayed on every gate", t.text_faint, 11.0);
+    s.mono(400.0, 590.0, "174 theme cases · 1,688 commands · 135 paths", t.text_dim, 12.0);
+    s.mono(400.0, 610.0, "4,100 market cases · 41 shell actions · 41 pictures", t.text_dim, 12.0);
+    s.mono(400.0, 632.0, "each one replayed on every gate", t.text_faint, 11.0);
 
     let c = |y: f32| y + 38.0;
     for r in [rows[0], rows[1], rows[2], rows[3]] {
@@ -803,10 +805,12 @@ fn architecture() -> String {
     flow(&mut s, &format!("M650 {} L1030 {}", n(c(rows[1])), n(c(rows[1]))));
     flow(&mut s, &format!("M650 {} L1030 {}", n(c(rows[2])), n(c(rows[2]))));
     flow(&mut s, &format!("M650 {} L1000 {} L1000 322 L1030 322", n(c(rows[3])), n(c(rows[3]))));
-    // the arrow from evevoid down to the compositor
-    s.line(1139.0, 340.0, 1139.0, 410.0, t.red, 1.4, "class=\"flow\" marker-end=\"url(#ar)\"");
-    node(&mut s, 1030.0, 410.0, 218.0, 54.0, "xcywm", &["the compositor"], &l, 2);
-    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry and market maths executed, and oxcyde's style file read; evo-theme, evo-core, evo-market and evo-xcy feed evo-ui and the evevoid app, which draws to xcywm.")
+    flow(&mut s, &format!("M294 {} L400 {}", n(c(rows[4])), n(c(rows[4]))));
+    flow(&mut s, &format!("M650 {} L1016 {} L1016 390 L1030 390", n(c(rows[4])), n(c(rows[4]))));
+    // the arrow from evevoid down to the compositor and the shell, and back: ipc, the bus
+    s.line(1139.0, 410.0, 1139.0, 480.0, t.red, 1.4, "class=\"flow\" marker-end=\"url(#ar)\"");
+    node(&mut s, 1030.0, 480.0, 218.0, 78.0, "xcywm + xcysh", &["compositor · shell", "ipc socket · session bus"], &l, 2);
+    s.finish("Workspace", "The crates of evevoid and what feeds them: xcywm-px's theme code compiled unchanged, eve's module registry and market maths executed, xcysh's manifest loader and bar parser compiled unchanged, and oxcyde's style file read; evo-theme, evo-core, evo-market, evo-xcy and evo-hooks feed evo-ui and the evevoid app, which draws to xcywm and talks to xcysh.")
 }
 
 // ---- proof ---------------------------------------------------------------------------------------------------------------------------
@@ -827,7 +831,10 @@ fn proof(root: &Path) -> String {
         .ok()
         .and_then(|j| j.split("\"caseTotal\":").nth(1).map(|r| r.chars().take_while(char::is_ascii_digit).collect::<String>()))
         .unwrap_or_default();
-    let (w, h) = (1280.0, 232.0);
+    let hooks = fs::read_to_string(root.join("crates/evo-hooks/tests/fixtures/shell-oracle.json")).unwrap_or_default();
+    let shell_actions = hooks.matches("\"from\":").count();
+    let bar_lines = hooks.matches("\"line\":").count();
+    let (w, h) = (1280.0, 428.0);
     let mut s = Svg::new(w, h);
     s.rect(0.0, 0.0, w, h, t.bg);
     let stats = [
@@ -835,22 +842,25 @@ fn proof(root: &Path) -> String {
         (commands.to_string(), "COMMANDS", "resolve like eve does"),
         (paths.to_string(), "PATHS", "land where eve's land"),
         (market, "MARKET CASES", "bit for bit with eve's maths"),
+        (shell_actions.to_string(), "SHELL ACTIONS", "loaded by xcysh's own loader"),
+        (bar_lines.to_string(), "BAR LINES", "parsed by xcysh's own parser"),
         (pictures.to_string(), "PICTURES", "3 styles x 15 themes"),
         ("0".to_string(), "OTHER BACKENDS", "in the dependency tree"),
     ];
-    let cw = (w - 64.0 - 5.0 * 12.0) / 6.0;
+    let cw = (w - 64.0 - 3.0 * 12.0) / 4.0;
     for (i, (num, a, b)) in stats.iter().enumerate() {
-        let x = 32.0 + i as f32 * (cw + 12.0);
-        s.pxbox(x, 24.0, cw, 184.0, t.panel, t.border, 3.0, &l, false);
+        let x = 32.0 + (i % 4) as f32 * (cw + 12.0);
+        let y = 24.0 + (i / 4) as f32 * 196.0;
+        s.pxbox(x, y, cw, 184.0, t.panel, t.border, 3.0, &l, false);
         // dots, not squares
         for (cx, cy) in text_cells(num) {
-            s.circle(x + 20.0 + cx as f32 * 6.6 + 2.4, 52.0 + cy as f32 * 6.6 + 2.4, 2.4, t.text);
+            s.circle(x + 20.0 + cx as f32 * 6.6 + 2.4, y + 28.0 + cy as f32 * 6.6 + 2.4, 2.4, t.text);
         }
-        s.rect(x + 18.0, 130.0, cw - 36.0, 1.0, t.border);
-        s.text(x + 18.0, 156.0, a, t.accent_text(), 10.0, MONO, "letter-spacing=\"1.5\"");
-        s.text(x + 18.0, 178.0, b, t.text_faint, 11.0, SANS, "");
+        s.rect(x + 18.0, y + 106.0, cw - 36.0, 1.0, t.border);
+        s.text(x + 18.0, y + 132.0, a, t.accent_text(), 10.0, MONO, "letter-spacing=\"1.5\"");
+        s.text(x + 18.0, y + 154.0, b, t.text_faint, 11.0, SANS, "");
     }
-    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market cases and golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
+    s.finish("What is checked", "Counts read from the repository: theme cases, commands, module paths, market cases, launcher actions and bar lines that xcysh's own code accepted, and golden pictures that tests replay, and zero other display or GPU backends in the dependency tree.")
 }
 
 // ---- Zen ----------------------------------------------------------------------------------------------------------------------------

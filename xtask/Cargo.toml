@@ -8,6 +8,8 @@ publish = false
 
 [dependencies]
 evo-theme = { path = "../crates/evo-theme" }
+evo-hooks = { path = "../crates/evo-hooks" }
+serde_json = { workspace = true }
 
 [lints]
 workspace = true

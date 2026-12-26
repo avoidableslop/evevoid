@@ -71,6 +71,24 @@ pub fn resolve_command(raw: &str) -> Option<(&'static Module, String)> {
     None
 }
 
+/// the pages that belong to the app and not to eve's registry
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppPage {
+    /// style, theme and the background
+    Look,
+    /// the xcyOS integration page: which hooks are installed and live
+    Xcyos,
+}
+
+/// the app page a typed command names, by its first word
+pub fn app_page(raw: &str) -> Option<AppPage> {
+    match words(raw)[0].to_uppercase().as_str() {
+        "LOOK" | "THEME" | "STYLE" | "SETTINGS" | "PREFS" => Some(AppPage::Look),
+        "XCYOS" | "HOOKS" | "INTEGRATION" => Some(AppPage::Xcyos),
+        _ => None,
+    }
+}
+
 /// the modules a half-typed command could mean, best first: an exact code or alias, then prefixes, then names
 pub fn search_modules(raw: &str) -> Vec<&'static Module> {
     let q = raw.trim().to_uppercase();
@@ -124,6 +142,18 @@ pub fn domain_of(m: Option<&Module>) -> Option<Group> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_app_pages_are_named_by_their_first_word_and_shadow_no_module() {
+        assert_eq!(app_page("look"), Some(AppPage::Look));
+        assert_eq!(app_page("  Theme noir"), Some(AppPage::Look));
+        assert_eq!(app_page("xcyos"), Some(AppPage::Xcyos));
+        assert_eq!(app_page("MKT TRITANIUM"), None);
+        assert_eq!(app_page(""), None);
+        for w in ["LOOK", "THEME", "STYLE", "SETTINGS", "PREFS", "XCYOS", "HOOKS", "INTEGRATION"] {
+            assert!(MODULES.iter().all(|m| m.code != w && !m.aliases.contains(&w)), "{w} is a module's code or alias");
+        }
+    }
 
     #[test]
     fn the_registry_is_eves_thirty_nine_modules_with_unique_codes() {

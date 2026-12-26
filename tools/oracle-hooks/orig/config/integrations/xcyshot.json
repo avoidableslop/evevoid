@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "xcyshot",
+  "name": "oxcyde Shot",
+  "requires": "xcyshot",
+  "actions": [
+    { "title": "скриншот области", "keywords": "screenshot capture area crop select", "icon": "camera", "command": ["xcysh", "msg", "screenshot", "area"] },
+    { "title": "скриншот окна", "keywords": "screenshot capture window", "icon": "camera", "command": ["xcysh", "msg", "screenshot", "window"] },
+    { "title": "скриншот всего экрана", "keywords": "screenshot capture screen monitor", "icon": "camera", "command": ["xcysh", "msg", "screenshot", "screen"] },
+    { "title": "запись экрана: начать или остановить", "keywords": "record recording video capture screencast", "icon": "screen", "command": ["xcysh", "msg", "screenshot", "record"] }
+  ]
+}

@@ -3,8 +3,24 @@ Type=Application
 Name=evevoid
 GenericName=EVE Online desks
 Comment=Market, industry, intel and war desks for EVE Online
-Exec=evevoid
+Exec=evevoid %U
 Icon=cx.xcy.evevoid
 Terminal=false
 Categories=Game;Utility;
+Keywords=eve;eve online;market;industry;intel;war;
+MimeType=x-scheme-handler/evevoid;
+StartupNotify=true
 StartupWMClass=cx.xcy.evevoid
+Actions=market;look;xcyos;
+
+[Desktop Action market]
+Name=Market
+Exec=evevoid open MKT
+
+[Desktop Action look]
+Name=Look: style and theme
+Exec=evevoid open look
+
+[Desktop Action xcyos]
+Name=xcyOS integration
+Exec=evevoid open xcyos

@@ -1,6 +1,6 @@
 # evevoid: design
 
-*Status: stage 0 built (2026-12-26). This document says what exists, what was decided and by whom, and what is still open.*
+*Status: stage 0 built, stage 1 in progress (2026-12-26). This document says what exists, what was decided and by whom, and what is still open.*
 
 ## Intent
 
@@ -43,6 +43,7 @@ eve modules.ts ────────────────executed───
 - **evo-xcy** finds the files (`XDG_CONFIG_HOME`, `XCYWM_STYLE`), merges `style.json` (else `shell.json`) with `style.evevoid.json` the way oxcyde does (a key is replaced whole, only `colors` merge), writes evevoid's own look atomically without following links, and wakes the UI from an inotify thread.
 - **evo-ui** turns the primitives of `xcywm-px` (`notched`, hard and soft shadows, `pxbox`, brackets, gauges, separators) into egui shapes snapped to physical pixels, and builds every widget on them in all three styles. Tiny5 is drawn on its own grid; other faces are sized to Tiny5's cap height.
 - **evo-market** is the first piece of eve's logic that is not a table: `fees_for`, `net_of`, `sale_proceeds`, `price_tick`, `outbid_price`, `book_best`, `tick_quote`, `walk_arb`, `trim_for_arb`. It has no dependencies. JavaScript's `Math.round` (ties toward +infinity) and `toFixed(2)` are written out in `js.rs`, because that is what eve's numbers are made of.
+- **evo-hooks** is every contact with the desktop that is not drawing: the launcher manifest and bar script evevoid writes for xcysh, notification cards, a StatusNotifierItem with a dbusmenu, the Unity launcher-entry badge, a one-instance socket, xcywm's IPC (`Focus`, `State`), `evevoid://` and eve.xcy.cx links, the desktop entry, autostart entry and window-rule text. It is plain std plus the blocking zbus client, the same one the shell is written with. See ADR 0006.
 - **evo-core** holds the generated module table and the command grammar (`resolve_command`, `search_modules`, `module_at`).
 - **evevoid** is the window, the home screen, the Look page, the command line and the module pages.
 
@@ -57,12 +58,14 @@ Apps of oxcyde read `~/.config/xcywm/style.json`: `preset` (modern, terminal, pi
 | theme maths, 174 cases | `tools/oracle` compiles xcywm-px's own `theme.rs` and `style.rs` (kept unchanged in `tools/oracle/orig`) and dumps every theme × side × style, sliders, own accents, high contrast; `evo-theme/tests/oracle.rs` replays them |
 | command grammar, 1,688 commands + 135 paths | `tools/gen-modules.mjs` runs eve's `modules.ts` under Node and dumps what it answers; `evo-core/tests/parity.rs` replays them. A planted bug was seen to fail it |
 | market maths, 4,100 cases | `tools/gen-market.mjs` runs eve's `market.ts` and `depth.ts` (Node strips the types) on seeded random fee profiles, books, quotes and walks, plus the edges a random book never lands on, and dumps every answer; `evo-market/tests/parity.rs` replays them and compares every float bit for bit. Ten planted bugs were each seen to fail it (a rounding mode, a tie break, a boundary `<` against `<=`, the broker-fee floor and the structure-fee clamp) |
-| drawing, 38 pictures | `egui_kittest` draws the real app through wgpu on Vulkan: each style, each theme, dark and light, Look page, module page |
+| xcyOS hooks, 41 actions and 10 bar lines | `tools/oracle-hooks` compiles xcysh's own manifest loader (`integrations.rs`) and bar-line parser (`plugins.rs`) unchanged; `cargo xtask hooks` stores what they make of evevoid's files; `evo-hooks/tests/hooks.rs` requires every action to load and every line to parse as meant, and every icon and colour to be one the shell draws (its loader does not check those). Twelve planted bugs were each seen to fail it |
+| the session bus | a private `dbus-daemon` per test, with stand-ins for the shell's notification server and tray watcher written to the shell's own signatures: types of the hints, a click coming back, the menu as the shell reads it, a watcher that appears late, the badge, no bus at all |
+| drawing, 41 pictures | `egui_kittest` draws the real app through wgpu on Vulkan: each style, each theme, dark and light, Look page, module page |
 | behaviour | tests click a style card and a swatch and type a command |
 | scope | `cargo xtask scope`: dependency tree, sources, binary. A planted X11 feature was seen to fail it |
 | launcher | five invented CPUs, no Zen core needed |
 
-**What this environment could not check:** speed on Zen 4/5, behaviour on real GPUs (a software device drew everything), VRR and HDR, a live xcywm session, a real EVE sign-in.
+**What this environment could not check:** speed on Zen 4/5, behaviour on real GPUs (a software device drew everything), VRR and HDR, a live xcywm and xcysh session (the hooks are checked against the shell's code and signatures, not against the running shell), a real EVE sign-in.
 
 ## Stages
 

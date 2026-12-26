@@ -1,0 +1,12 @@
+# The paths module of oxcyde's xcywm-px, unchanged (MIT), as the crate integrations.rs expects to find it. Nothing else of xcywm-px is here.
+[package]
+name = "xcywm-px"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

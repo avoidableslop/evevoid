@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "xcysh",
+  "name": "oxcyde",
+  "actions": [
+    { "title": "панель управления", "keywords": "quick settings control panel tiles volume brightness", "icon": "slides", "command": ["xcysh", "msg", "popup", "control"] },
+    { "title": "календарь и уведомления", "keywords": "calendar notifications history date", "icon": "cal", "command": ["xcysh", "msg", "popup", "cal"] },
+    { "title": "выбрать обои", "keywords": "wallpaper background picture login", "icon": "image", "command": ["xcysh", "msg", "walls"] },
+    { "title": "следующий профиль питания", "keywords": "power profile saver balanced performance", "icon": "gauge", "command": ["xcysh", "msg", "profile"] },
+    { "title": "настроить виджеты на столе", "keywords": "edit widgets desktop move arrange", "icon": "grid", "command": ["xcysh", "msg", "edit"] },
+    { "title": "перечитать настройки", "keywords": "reload settings refresh", "icon": "reboot", "command": ["xcysh", "msg", "reload"] }
+  ]
+}

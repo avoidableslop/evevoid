@@ -2,6 +2,8 @@
 //! draw it without one.
 
 pub mod app;
+pub mod cli;
 pub mod home;
+pub mod xcyos;
 
-pub use app::{App, View};
+pub use app::{App, View, view_of};

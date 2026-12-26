@@ -1,0 +1,565 @@
+{
+  "lines": [
+    "{\"click\":\"evevoid\",\"color\":\"text\",\"icon\":\"clock\",\"interval\":30,\"text\":\"EVE 00:00\\ndowntime 11:00 UTC, in 11h 00m\"}",
+    "{\"click\":\"evevoid\",\"color\":\"text\",\"icon\":\"clock\",\"interval\":30,\"text\":\"EVE 09:59\\ndowntime 11:00 UTC, in 1h 00m\"}",
+    "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT 60m\\ndowntime 11:00 UTC, in 1h 00m\"}",
+    "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT 60m\\ndowntime 11:00 UTC, in 0h 59m\"}",
+    "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT 30m\\ndowntime 11:00 UTC, in 0h 30m\"}",
+    "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT 1m\\ndowntime 11:00 UTC, in 0h 01m\"}",
+    "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT 1m\\ndowntime 11:00 UTC, in 0h 00m\"}",
+    "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT now\\ndowntime 11:00 UTC, in 0h 00m\"}",
+    "{\"click\":\"evevoid\",\"color\":\"text\",\"icon\":\"clock\",\"interval\":30,\"text\":\"EVE 11:00\\ndowntime 11:00 UTC, in 23h 59m\"}",
+    "{\"click\":\"evevoid\",\"color\":\"text\",\"icon\":\"clock\",\"interval\":30,\"text\":\"EVE 23:59\\ndowntime 11:00 UTC, in 11h 01m\"}"
+  ],
+  "manifest": "{\n  \"api\": 1,\n  \"id\": \"evevoid\",\n  \"name\": \"evevoid\",\n  \"requires\": \"evevoid\",\n  \"actions\": [\n    { \"title\": \"evevoid · Operations\", \"keywords\": \"home dashboard status feeds eve online\", \"icon\": \"leaf\", \"command\": [\"evevoid\", \"open\", \"HOME\"] },\n    { \"title\": \"evevoid · Star Map\", \"keywords\": \"map chart new eden chart heat routes eve online\", \"icon\": \"gauge\", \"command\": [\"evevoid\", \"open\", \"MAP\"] },\n    { \"title\": \"evevoid · Market\", \"keywords\": \"mkt market cx book orders depth history hubs eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"MKT\"] },\n    { \"title\": \"evevoid · Economic Report\", \"keywords\": \"mer money report economic ccp mer money supply faucets indices war eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"MER\"] },\n    { \"title\": \"evevoid · Economy\", \"keywords\": \"eco macro cluster-wide macro movers flow eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"ECO\"] },\n    { \"title\": \"evevoid · Graphs\", \"keywords\": \"graph charts candle instrument terminal indicators eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"GRAPH\"] },\n    { \"title\": \"evevoid · Station Trade\", \"keywords\": \"stat flip same-hub flip vwap windows eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"STAT\"] },\n    { \"title\": \"evevoid · Screener\", \"keywords\": \"scan screen paste a list → scope comparison eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"SCAN\"] },\n    { \"title\": \"evevoid · Appraisal\", \"keywords\": \"appr price check chk paste items → isk value venue matrix eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"APPR\"] },\n    { \"title\": \"evevoid · Hauling\", \"keywords\": \"haul arb inter-region arbitrage scan eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"HAUL\"] },\n    { \"title\": \"evevoid · Regional Trade\", \"keywords\": \"trade regional src→dst lanes roi risk eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"TRADE\"] },\n    { \"title\": \"evevoid · Day Trade\", \"keywords\": \"day daytrade close-range rapid turnover eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"DAY\"] },\n    { \"title\": \"evevoid · PLEX\", \"keywords\": \"plex plex economy isk per dollar eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"PLEX\"] },\n    { \"title\": \"evevoid · Killboard\", \"keywords\": \"kill zk km live feed reports stats eve online\", \"icon\": \"net\", \"command\": [\"evevoid\", \"open\", \"KILL\"] },\n    { \"title\": \"evevoid · Industry\", \"keywords\": \"ind build prod bom build cost make-vs-buy eve online\", \"icon\": \"gear\", \"command\": [\"evevoid\", \"open\", \"IND\"] },\n    { \"title\": \"evevoid · Reprocessing\", \"keywords\": \"reproc melt refine melt or sell refinery yields eve online\", \"icon\": \"gear\", \"command\": [\"evevoid\", \"open\", \"REPROC\"] },\n    { \"title\": \"evevoid · Mutaplasmids\", \"keywords\": \"muta abyssal plasmid abyssal rolls simulator est value eve online\", \"icon\": \"gear\", \"command\": [\"evevoid\", \"open\", \"MUTA\"] },\n    { \"title\": \"evevoid · LP Store\", \"keywords\": \"lp loyalty loyalty offers isk per lp eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"LP\"] },\n    { \"title\": \"evevoid · SKINR Hub\", \"keywords\": \"skinr skin paragon paragon hub listings designs eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"SKINR\"] },\n    { \"title\": \"evevoid · Freelance Jobs\", \"keywords\": \"jobs bounty freelance whowhat every open job rewards vs the market a year of postings eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"JOBS\"] },\n    { \"title\": \"evevoid · Planets\", \"keywords\": \"pi planet chains schematics planner eve online\", \"icon\": \"user\", \"command\": [\"evevoid\", \"open\", \"PI\"] },\n    { \"title\": \"evevoid · Fittings\", \"keywords\": \"fit ship fits hull browser eve online\", \"icon\": \"user\", \"command\": [\"evevoid\", \"open\", \"FIT\"] },\n    { \"title\": \"evevoid · Intel Check\", \"keywords\": \"intel local dscan local dscan who is there eve online\", \"icon\": \"net\", \"command\": [\"evevoid\", \"open\", \"INTEL\"] },\n    { \"title\": \"evevoid · Faction Warfare\", \"keywords\": \"fw militia warzone faction militia control flips a year of fronts eve online\", \"icon\": \"bolt\", \"command\": [\"evevoid\", \"open\", \"FW\"] },\n    { \"title\": \"evevoid · Incursions\", \"keywords\": \"inc sansha incursion sansha incursions live board 12-month history eve online\", \"icon\": \"bolt\", \"command\": [\"evevoid\", \"open\", \"INC\"] },\n    { \"title\": \"evevoid · Pirate Insurgencies\", \"keywords\": \"ins insurgency pirates corruption corruption vs suppression campaigns outcomes eve online\", \"icon\": \"bolt\", \"command\": [\"evevoid\", \"open\", \"INS\"] },\n    { \"title\": \"evevoid · Sovereignty\", \"keywords\": \"sov null sovereign ihub territory who holds null hand-overs hub timers a year of campaigns eve online\", \"icon\": \"bolt\", \"command\": [\"evevoid\", \"open\", \"SOV\"] },\n    { \"title\": \"evevoid · Leaderboards\", \"keywords\": \"lead leaders ranking top league alliances corporations militia pilots a year of rankings eve online\", \"icon\": \"bolt\", \"command\": [\"evevoid\", \"open\", \"LEAD\"] },\n    { \"title\": \"evevoid · Live Feed\", \"keywords\": \"live feed ticker now heat pulse activity this hour vs the usual war ticker big kills a year of kills and jumps eve online\", \"icon\": \"bolt\", \"command\": [\"evevoid\", \"open\", \"LIVE\"] },\n    { \"title\": \"evevoid · Events\", \"keywords\": \"evt events event crimson harvest crimson harvest login calendar agency ladder a year of events eve online\", \"icon\": \"bolt\", \"command\": [\"evevoid\", \"open\", \"EVT\"] },\n    { \"title\": \"evevoid · Campaigns\", \"keywords\": \"camp military war2 shadow arc military campaigns live objectives board a year of runs eve online\", \"icon\": \"bolt\", \"command\": [\"evevoid\", \"open\", \"CAMP\"] },\n    { \"title\": \"evevoid · Lookup\", \"keywords\": \"who lookup spy pilot corp system intel cards eve online\", \"icon\": \"net\", \"command\": [\"evevoid\", \"open\", \"WHO\"] },\n    { \"title\": \"evevoid · Route\", \"keywords\": \"route nav gate paths jump drive fuel eve online\", \"icon\": \"gauge\", \"command\": [\"evevoid\", \"open\", \"ROUTE\"] },\n    { \"title\": \"evevoid · Contracts\", \"keywords\": \"ctr contract public exchange item valuation eve online\", \"icon\": \"chart\", \"command\": [\"evevoid\", \"open\", \"CTR\"] },\n    { \"title\": \"evevoid · Wormholes\", \"keywords\": \"wh hole thera thera turnur live connections eve online\", \"icon\": \"gauge\", \"command\": [\"evevoid\", \"open\", \"WH\"] },\n    { \"title\": \"evevoid · Characters\", \"keywords\": \"char login pilot sso sign-in wallet assets eve online\", \"icon\": \"user\", \"command\": [\"evevoid\", \"open\", \"CHAR\"] },\n    { \"title\": \"evevoid · Item Database\", \"keywords\": \"data items db item browser every published item eve online\", \"icon\": \"user\", \"command\": [\"evevoid\", \"open\", \"DATA\"] },\n    { \"title\": \"evevoid · Manual\", \"keywords\": \"help command registry keys eve online\", \"icon\": \"leaf\", \"command\": [\"evevoid\", \"open\", \"HELP\"] },\n    { \"title\": \"evevoid · Changelog\", \"keywords\": \"log changelog new version releases release history what changed eve online\", \"icon\": \"leaf\", \"command\": [\"evevoid\", \"open\", \"LOG\"] },\n    { \"title\": \"evevoid · Look: style and theme\", \"keywords\": \"look style theme palette modern terminal pixel appearance\", \"icon\": \"image\", \"command\": [\"evevoid\", \"open\", \"look\"] },\n    { \"title\": \"evevoid · xcyOS integration\", \"keywords\": \"xcyos hooks tray notifications launcher bar widget autostart doctor\", \"icon\": \"gear\", \"command\": [\"evevoid\", \"open\", \"xcyos\"] }\n  ]\n}\n",
+  "times": [
+    1798243200,
+    1798279199,
+    1798279200,
+    1798279201,
+    1798281000,
+    1798282740,
+    1798282799,
+    1798282800,
+    1798282801,
+    1798329540
+  ],
+  "verdict": {
+    "actions": [
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "HOME"
+        ],
+        "from": "evevoid",
+        "icon": "leaf",
+        "keywords": "home dashboard status feeds eve online",
+        "title": "evevoid · Operations"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "MAP"
+        ],
+        "from": "evevoid",
+        "icon": "gauge",
+        "keywords": "map chart new eden chart heat routes eve online",
+        "title": "evevoid · Star Map"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "MKT"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "mkt market cx book orders depth history hubs eve online",
+        "title": "evevoid · Market"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "MER"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "mer money report economic ccp mer money supply faucets indices war eve online",
+        "title": "evevoid · Economic Report"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "ECO"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "eco macro cluster-wide macro movers flow eve online",
+        "title": "evevoid · Economy"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "GRAPH"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "graph charts candle instrument terminal indicators eve online",
+        "title": "evevoid · Graphs"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "STAT"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "stat flip same-hub flip vwap windows eve online",
+        "title": "evevoid · Station Trade"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "SCAN"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "scan screen paste a list → scope comparison eve online",
+        "title": "evevoid · Screener"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "APPR"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "appr price check chk paste items → isk value venue matrix eve online",
+        "title": "evevoid · Appraisal"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "HAUL"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "haul arb inter-region arbitrage scan eve online",
+        "title": "evevoid · Hauling"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "TRADE"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "trade regional src→dst lanes roi risk eve online",
+        "title": "evevoid · Regional Trade"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "DAY"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "day daytrade close-range rapid turnover eve online",
+        "title": "evevoid · Day Trade"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "PLEX"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "plex plex economy isk per dollar eve online",
+        "title": "evevoid · PLEX"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "KILL"
+        ],
+        "from": "evevoid",
+        "icon": "net",
+        "keywords": "kill zk km live feed reports stats eve online",
+        "title": "evevoid · Killboard"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "IND"
+        ],
+        "from": "evevoid",
+        "icon": "gear",
+        "keywords": "ind build prod bom build cost make-vs-buy eve online",
+        "title": "evevoid · Industry"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "REPROC"
+        ],
+        "from": "evevoid",
+        "icon": "gear",
+        "keywords": "reproc melt refine melt or sell refinery yields eve online",
+        "title": "evevoid · Reprocessing"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "MUTA"
+        ],
+        "from": "evevoid",
+        "icon": "gear",
+        "keywords": "muta abyssal plasmid abyssal rolls simulator est value eve online",
+        "title": "evevoid · Mutaplasmids"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "LP"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "lp loyalty loyalty offers isk per lp eve online",
+        "title": "evevoid · LP Store"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "SKINR"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "skinr skin paragon paragon hub listings designs eve online",
+        "title": "evevoid · SKINR Hub"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "JOBS"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "jobs bounty freelance whowhat every open job rewards vs the market a year of postings eve online",
+        "title": "evevoid · Freelance Jobs"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "PI"
+        ],
+        "from": "evevoid",
+        "icon": "user",
+        "keywords": "pi planet chains schematics planner eve online",
+        "title": "evevoid · Planets"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "FIT"
+        ],
+        "from": "evevoid",
+        "icon": "user",
+        "keywords": "fit ship fits hull browser eve online",
+        "title": "evevoid · Fittings"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "INTEL"
+        ],
+        "from": "evevoid",
+        "icon": "net",
+        "keywords": "intel local dscan local dscan who is there eve online",
+        "title": "evevoid · Intel Check"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "FW"
+        ],
+        "from": "evevoid",
+        "icon": "bolt",
+        "keywords": "fw militia warzone faction militia control flips a year of fronts eve online",
+        "title": "evevoid · Faction Warfare"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "INC"
+        ],
+        "from": "evevoid",
+        "icon": "bolt",
+        "keywords": "inc sansha incursion sansha incursions live board 12-month history eve online",
+        "title": "evevoid · Incursions"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "INS"
+        ],
+        "from": "evevoid",
+        "icon": "bolt",
+        "keywords": "ins insurgency pirates corruption corruption vs suppression campaigns outcomes eve online",
+        "title": "evevoid · Pirate Insurgencies"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "SOV"
+        ],
+        "from": "evevoid",
+        "icon": "bolt",
+        "keywords": "sov null sovereign ihub territory who holds null hand-overs hub timers a year of campaigns eve online",
+        "title": "evevoid · Sovereignty"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "LEAD"
+        ],
+        "from": "evevoid",
+        "icon": "bolt",
+        "keywords": "lead leaders ranking top league alliances corporations militia pilots a year of rankings eve online",
+        "title": "evevoid · Leaderboards"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "LIVE"
+        ],
+        "from": "evevoid",
+        "icon": "bolt",
+        "keywords": "live feed ticker now heat pulse activity this hour vs the usual war ticker big kills a year of kills and jumps eve online",
+        "title": "evevoid · Live Feed"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "EVT"
+        ],
+        "from": "evevoid",
+        "icon": "bolt",
+        "keywords": "evt events event crimson harvest crimson harvest login calendar agency ladder a year of events eve online",
+        "title": "evevoid · Events"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "CAMP"
+        ],
+        "from": "evevoid",
+        "icon": "bolt",
+        "keywords": "camp military war2 shadow arc military campaigns live objectives board a year of runs eve online",
+        "title": "evevoid · Campaigns"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "WHO"
+        ],
+        "from": "evevoid",
+        "icon": "net",
+        "keywords": "who lookup spy pilot corp system intel cards eve online",
+        "title": "evevoid · Lookup"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "ROUTE"
+        ],
+        "from": "evevoid",
+        "icon": "gauge",
+        "keywords": "route nav gate paths jump drive fuel eve online",
+        "title": "evevoid · Route"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "CTR"
+        ],
+        "from": "evevoid",
+        "icon": "chart",
+        "keywords": "ctr contract public exchange item valuation eve online",
+        "title": "evevoid · Contracts"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "WH"
+        ],
+        "from": "evevoid",
+        "icon": "gauge",
+        "keywords": "wh hole thera thera turnur live connections eve online",
+        "title": "evevoid · Wormholes"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "CHAR"
+        ],
+        "from": "evevoid",
+        "icon": "user",
+        "keywords": "char login pilot sso sign-in wallet assets eve online",
+        "title": "evevoid · Characters"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "DATA"
+        ],
+        "from": "evevoid",
+        "icon": "user",
+        "keywords": "data items db item browser every published item eve online",
+        "title": "evevoid · Item Database"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "HELP"
+        ],
+        "from": "evevoid",
+        "icon": "leaf",
+        "keywords": "help command registry keys eve online",
+        "title": "evevoid · Manual"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "LOG"
+        ],
+        "from": "evevoid",
+        "icon": "leaf",
+        "keywords": "log changelog new version releases release history what changed eve online",
+        "title": "evevoid · Changelog"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "look"
+        ],
+        "from": "evevoid",
+        "icon": "image",
+        "keywords": "look style theme palette modern terminal pixel appearance",
+        "title": "evevoid · Look: style and theme"
+      },
+      {
+        "command": [
+          "evevoid",
+          "open",
+          "xcyos"
+        ],
+        "from": "evevoid",
+        "icon": "gear",
+        "keywords": "xcyos hooks tray notifications launcher bar widget autostart doctor",
+        "title": "evevoid · xcyOS integration"
+      }
+    ],
+    "lines": [
+      {
+        "click": "evevoid",
+        "color": "text",
+        "icon": "clock",
+        "interval": 30,
+        "line": "{\"click\":\"evevoid\",\"color\":\"text\",\"icon\":\"clock\",\"interval\":30,\"text\":\"EVE 00:00\\ndowntime 11:00 UTC, in 11h 00m\"}",
+        "text": "EVE 00:00\ndowntime 11:00 UTC, in 11h 00m"
+      },
+      {
+        "click": "evevoid",
+        "color": "text",
+        "icon": "clock",
+        "interval": 30,
+        "line": "{\"click\":\"evevoid\",\"color\":\"text\",\"icon\":\"clock\",\"interval\":30,\"text\":\"EVE 09:59\\ndowntime 11:00 UTC, in 1h 00m\"}",
+        "text": "EVE 09:59\ndowntime 11:00 UTC, in 1h 00m"
+      },
+      {
+        "click": "evevoid",
+        "color": "warn",
+        "icon": "clock",
+        "interval": 30,
+        "line": "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT 60m\\ndowntime 11:00 UTC, in 1h 00m\"}",
+        "text": "DT 60m\ndowntime 11:00 UTC, in 1h 00m"
+      },
+      {
+        "click": "evevoid",
+        "color": "warn",
+        "icon": "clock",
+        "interval": 30,
+        "line": "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT 60m\\ndowntime 11:00 UTC, in 0h 59m\"}",
+        "text": "DT 60m\ndowntime 11:00 UTC, in 0h 59m"
+      },
+      {
+        "click": "evevoid",
+        "color": "warn",
+        "icon": "clock",
+        "interval": 30,
+        "line": "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT 30m\\ndowntime 11:00 UTC, in 0h 30m\"}",
+        "text": "DT 30m\ndowntime 11:00 UTC, in 0h 30m"
+      },
+      {
+        "click": "evevoid",
+        "color": "warn",
+        "icon": "clock",
+        "interval": 30,
+        "line": "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT 1m\\ndowntime 11:00 UTC, in 0h 01m\"}",
+        "text": "DT 1m\ndowntime 11:00 UTC, in 0h 01m"
+      },
+      {
+        "click": "evevoid",
+        "color": "warn",
+        "icon": "clock",
+        "interval": 30,
+        "line": "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT 1m\\ndowntime 11:00 UTC, in 0h 00m\"}",
+        "text": "DT 1m\ndowntime 11:00 UTC, in 0h 00m"
+      },
+      {
+        "click": "evevoid",
+        "color": "warn",
+        "icon": "clock",
+        "interval": 30,
+        "line": "{\"click\":\"evevoid\",\"color\":\"warn\",\"icon\":\"clock\",\"interval\":30,\"text\":\"DT now\\ndowntime 11:00 UTC, in 0h 00m\"}",
+        "text": "DT now\ndowntime 11:00 UTC, in 0h 00m"
+      },
+      {
+        "click": "evevoid",
+        "color": "text",
+        "icon": "clock",
+        "interval": 30,
+        "line": "{\"click\":\"evevoid\",\"color\":\"text\",\"icon\":\"clock\",\"interval\":30,\"text\":\"EVE 11:00\\ndowntime 11:00 UTC, in 23h 59m\"}",
+        "text": "EVE 11:00\ndowntime 11:00 UTC, in 23h 59m"
+      },
+      {
+        "click": "evevoid",
+        "color": "text",
+        "icon": "clock",
+        "interval": 30,
+        "line": "{\"click\":\"evevoid\",\"color\":\"text\",\"icon\":\"clock\",\"interval\":30,\"text\":\"EVE 23:59\\ndowntime 11:00 UTC, in 11h 01m\"}",
+        "text": "EVE 23:59\ndowntime 11:00 UTC, in 11h 01m"
+      }
+    ],
+    "problems": []
+  }
+}

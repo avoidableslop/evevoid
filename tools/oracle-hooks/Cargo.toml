@@ -1,0 +1,14 @@
+# Compiles oxcyde's own launcher-manifest loader (shell/src/integrations.rs) and bar-script line parser (an excerpt of plugins.rs), both unchanged
+# in orig/, and says what they make of the files evevoid writes. Its own package, outside the workspace: a measuring instrument, not part of the app.
+[package]
+name = "oracle-hooks"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[dependencies]
+serde_json = "1"
+xcywm-px = { path = "xcywm_px" }
+
+[workspace]
