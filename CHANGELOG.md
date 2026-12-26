@@ -2,6 +2,7 @@
 
 ## Unreleased: stage 1, market core, the market, industry, intel and war room desks and the xcyOS integration
 
+- **The package runs on every x86-64 PC.** It holds one build, for plain x86-64; `evevoid` still starts a build tuned for the CPU when one is installed beside it.
 - **The war room desk** (`FW` and `INC`, `crates/evevoid/src/war`, ADR 0012): faction warfare live from ESI (a tile for each militia with the systems it occupies and its pilots; the front line, the twenty systems furthest along toward flipping with a gauge for how far, who owns and who holds each, and its state; the militias' week of kills and victory points) and the incursions on the board (constellation and region, staging system, phase, boss, influence). Every table sorts by every column. Not built: a year of history, the insurgency, sovereignty, the campaigns and the leaderboards, which need hosts that are not reachable from here.
 - **`evo-war`**: eve's front line and scoreboard (`src/server/services/fw.ts`), the display of a security (`secDisp`, `secStr`, `secBand`, `secColor`) and the seven factions with their colours, replayed against eve's own code: 134 boards, 2,958 input rows, 2,000+ securities (`cargo xtask war DIR`).
 - **ESI** (`evo-esi`): `/incursions/`, `/fw/systems/` and `/fw/stats/` with strict parsers. **Game data** (`evo-sde`): the 1,184 constellations.
