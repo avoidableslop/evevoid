@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=evevoid
+GenericName=EVE Online desks
+Comment=Market, industry, intel and war desks for EVE Online
+Exec=evevoid
+Icon=cx.xcy.evevoid
+Terminal=false
+Categories=Game;Utility;
+StartupWMClass=cx.xcy.evevoid

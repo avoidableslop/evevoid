@@ -1,0 +1,82 @@
+# evevoid: design
+
+*Status: stage 0 built (2026-12-26). This document says what exists, what was decided and by whom, and what is still open.*
+
+## Intent
+
+[eve.xcy.cx](https://eve.xcy.cx) is a web app with 39 modules: market, industry, intel, war room, fits, routes, characters. evevoid is the same tool as one native Rust program for **Void Linux and xcyOS, on Wayland, through Vulkan**, drawn in xcyOS's own look, tuned for Zen 4 and Zen 5. It is a separate repository and an xcyOS app, not part of the web app.
+
+## Decided by xCy
+
+| decision | words |
+|---|---|
+| a native app, full Rust, Void, Wayland, GPU, Zen 4/5, xcyOS look | "ultra optimized and polished native void linux, xcyOS integrated native and wayland native app for zen4/zen5 native optimizations and full gpu acceleration, full rust codebase native app, with our xcyOS visual language fully ported over" |
+| a separate repo, as an xcyOS app | avoidableslop/evevoid |
+| all three styles, all 15 themes, selectable like in xcysh | "it should support all three languages and all 15 themes fully selectable like in the xcysh" |
+| the stack for now is egui | "lets keep evevoid to egui for now see how it turns out" |
+| the scope | "full void only, wayland only, linux only, xcyOS native", then "fully cut all crap, bloat and scope" for everything else |
+| no PRs, no hosted CI | the local gate, straight to `main` |
+
+## Goals
+
+- Look exactly like xcyOS's own programs: the same theme maths, the three styles, the fifteen themes, dark and light, following `style.json` live.
+- Be provably the same program as eve where it computes: parity by replaying eve's own answers, not by reading its code twice.
+- Cost nothing at rest: no polling, no timers when nothing changes, no async runtime.
+- Draw crisp: whole physical pixels, no anti-aliasing, any scale.
+- Keep the scope a property of the build.
+
+## Non-goals
+
+- Any build other than Void and xcyOS on Wayland and Vulkan, and any code kept in case one is wanted.
+- A plug-in system, a settings screen beyond the Look page, themes beyond the fifteen.
+- Translating the interface before xCy says so (see the open questions).
+
+## How it is built
+
+```
+xcywm-px theme.rs, style.rs ──compiled unchanged──▶ evo-theme ─┬─▶ evo-ui ──┐
+eve modules.ts ────────────────executed───────────▶ evo-core ──┼────────────┼─▶ evevoid ─▶ xcywm
+~/.config/xcywm/style.json ──inotify, read only───▶ evo-xcy ───┘────────────┘
+```
+
+- **evo-theme** is pure: `Palette`, `Theme::new(pal, tint, glass, lift, inner, light)` with the readability guard, `dressed(kind)`, `high_contrast`, the three `Style`s, and `Look::build(&Settings)`. The window is opaque, so `glass` is forced to 1.
+- **evo-xcy** finds the files (`XDG_CONFIG_HOME`, `XCYWM_STYLE`), merges `style.json` (else `shell.json`) with `style.evevoid.json` the way oxcyde does (a key is replaced whole, only `colors` merge), writes evevoid's own look atomically without following links, and wakes the UI from an inotify thread.
+- **evo-ui** turns the primitives of `xcywm-px` (`notched`, hard and soft shadows, `pxbox`, brackets, gauges, separators) into egui shapes snapped to physical pixels, and builds every widget on them in all three styles. Tiny5 is drawn on its own grid; other faces are sized to Tiny5's cap height.
+- **evo-core** holds the generated module table and the command grammar (`resolve_command`, `search_modules`, `module_at`).
+- **evevoid** is the window, the home screen, the Look page, the command line and the module pages.
+
+## The look contract
+
+Apps of oxcyde read `~/.config/xcywm/style.json`: `preset` (modern, terminal, pixel), `palette` (one of fifteen ids), `accent`, `light`, `tint`, `lift`, `inner`, `colors`, `highContrast`, `readabilityGuard`, `corners`, `shadow`, `bevel`, `cells`, `smooth`, `animations`, `reduceMotion`, and more. evevoid honours the ones it draws with. **Follow oxcyde** (default) reads them live; switching it off on the Look page starts from what was being followed and keeps the person's own in `~/.config/evevoid/look.json`. evevoid never writes into `~/.config/xcywm`.
+
+## How it is checked
+
+| what | how |
+|---|---|
+| theme maths, 174 cases | `tools/oracle` compiles xcywm-px's own `theme.rs` and `style.rs` (kept unchanged in `tools/oracle/orig`) and dumps every theme × side × style, sliders, own accents, high contrast; `evo-theme/tests/oracle.rs` replays them |
+| command grammar, 1,688 commands + 135 paths | `tools/gen-modules.mjs` runs eve's `modules.ts` under Node and dumps what it answers; `evo-core/tests/parity.rs` replays them. A planted bug was seen to fail it |
+| drawing, 38 pictures | `egui_kittest` draws the real app through wgpu on Vulkan: each style, each theme, dark and light, Look page, module page |
+| behaviour | tests click a style card and a swatch and type a command |
+| scope | `cargo xtask scope`: dependency tree, sources, binary. A planted X11 feature was seen to fail it |
+| launcher | five invented CPUs, no Zen core needed |
+
+**What this environment could not check:** speed on Zen 4/5, behaviour on real GPUs (a software device drew everything), VRR and HDR, a live xcywm session, a real EVE sign-in.
+
+## Stages
+
+0. **Done.** Window, look, command line, registry, gate, art.
+1. **Market core.** Port eve's market maths (depth engine, spreads, P&L) to a pure crate with parity fixtures from eve's TypeScript; bake the game data (SDE) into a read-only file the app maps; the market desk.
+2. **Sign-in and the rest of the data.** ESI client (blocking, a small thread pool, `ureq`), PKCE sign-in through the system browser, the refresh token in the Secret Service; characters, orders, wallet.
+3. **The other desks**, in the order of use: industry, intel, war room, fits, routes.
+4. **Zen flavours measured** on real hardware; ship the ones that win.
+
+## Zen
+
+One source, three builds: `x86-64-v3` (the control), `znver4`, `znver5`; `packaging/evevoid-launch` picks by CPU flags (override: `EVEVOID_FLAVOUR`). A flavour ships only if it beats the control in a benchmark on a machine of that kind. For the UI alone the gain is expected to be small, since it is bound by the GPU; the flavours earn their place in stage 1's number-crunching. LTO fat, one codegen unit, `panic = abort`, stripped: the control build is 14.3 MB.
+
+## Open questions for xCy
+
+1. **Interface language.** xcysh speaks eight (ru en pt-BR es de fr uk pl). evevoid is English only. Wanted, and which?
+2. **The control build.** `x86-64-v3` ships as a floor for CPUs that are not Zen 4/5 with AVX-512. Keep it, or Zen 4/5 only?
+3. **Sign-in.** Stage 2 needs an ESI application registered for a loopback redirect (`http://127.0.0.1:<port>/callback`). Who registers it, under which CCP account?
+4. **Release name.** First tag `v0.1.0`; the Void template waits for it.

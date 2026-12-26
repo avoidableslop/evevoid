@@ -1,0 +1,42 @@
+# Template file for 'evevoid'
+#
+# DRAFT, never built: it needs a run of ./xbps-src on a Void machine. Fill in maintainer and checksum
+# when v0.1.0 is tagged, and check the dependency names against the repository.
+pkgname=evevoid
+version=0.1.0
+revision=1
+archs="x86_64"
+build_style=cargo
+hostmakedepends="rust cargo"
+depends="vulkan-loader wayland libxkbcommon"
+short_desc="EVE Online market, industry, intel and war desks, native for xcyOS"
+maintainer="TODO <todo@invalid>"
+license="MIT"
+homepage="https://github.com/avoidableslop/evevoid"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=TODO
+# the tests draw through Vulkan; they run in the developer's gate, not in the builder
+make_check=no
+
+# one source, three builds: the control (x86-64-v3) and the two Zen flavours; evevoid-launch picks one at start
+do_build() {
+	local f cpu
+	for f in v3 znver4 znver5; do
+		cpu=$f
+		[ "$f" = v3 ] && cpu=x86-64-v3
+		RUSTFLAGS="${RUSTFLAGS} -C target-cpu=${cpu}" \
+			cargo build --release --locked --target ${RUST_TARGET} \
+			--target-dir target-${f} --package evevoid
+	done
+}
+
+do_install() {
+	local f
+	for f in v3 znver4 znver5; do
+		vinstall target-${f}/${RUST_TARGET}/release/evevoid 755 usr/lib/evevoid evevoid-${f}
+	done
+	vbin packaging/evevoid-launch evevoid
+	vinstall packaging/cx.xcy.evevoid.desktop 644 usr/share/applications
+	vinstall packaging/cx.xcy.evevoid.svg 644 usr/share/icons/hicolor/scalable/apps
+	vlicense LICENSE
+}

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 300" width="1280" height="300" role="img" aria-labelledby="t d">
+<title id="t">What evevoid runs on</title>
+<desc id="d">The stack from Void Linux and xcyOS through Wayland, winit, egui, wgpu and Vulkan to the GPU, and the three checks of the scope gate.</desc>
+<style>.sweep{animation:sweep 6s cubic-bezier(.55,0,.45,1) infinite}@keyframes sweep{0%{transform:translateX(-260px)}55%,100%{transform:translateX(1000px)}}.blink{animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}.flow{stroke-dasharray:5 7;animation:flow 1.1s linear infinite}@keyframes flow{to{stroke-dashoffset:-12}}.pulse{animation:pulse 2.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.3}}.scan{animation:scan 2.4s ease-in-out infinite}@keyframes scan{0%,100%{opacity:.25}50%{opacity:1}}.draw{stroke-dasharray:var(--l);stroke-dashoffset:var(--l);animation:draw 1.6s ease-out forwards}@keyframes draw{to{stroke-dashoffset:0}}.wave{animation:wave 9s linear infinite}@keyframes wave{to{transform:translateX(-120px)}}@media (prefers-reduced-motion:reduce){*{animation:none!important}.draw{stroke-dashoffset:0}}</style>
+<defs>
+<marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#ff2a4b"/></marker>
+</defs>
+<g shape-rendering="crispEdges">
+<rect x="0" y="0" width="1280" height="300" fill="#0a0b0e"/>
+<text x="32" y="40" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#acaeb0" xml:space="preserve">THE WHOLE STACK, TOP TO BOTTOM · NOTHING ELSE IS BUILT, TESTED OR SUPPORTED</text>
+<rect x="32" y="52" width="1216" height="1" fill="#4f5054"/>
+<rect x="32" y="92" width="148" height="62" fill="#121215"/>
+<rect x="32" y="92" width="148" height="1" fill="#4f5054"/>
+<rect x="32" y="153" width="148" height="1" fill="#4f5054"/>
+<rect x="32" y="93" width="1" height="60" fill="#4f5054"/>
+<rect x="179" y="93" width="1" height="60" fill="#4f5054"/>
+<text x="46" y="116" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14" fill="#dee1e6" xml:space="preserve">VOID LINUX</text>
+<text x="46" y="136" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">glibc · runit</text>
+<line x1="183" y1="123" x2="206" y2="123" stroke="#ff2a4b" stroke-width="1.5" class="flow" marker-end="url(#ar)"/>
+<rect x="210" y="92" width="148" height="62" fill="#121215"/>
+<rect x="210" y="92" width="148" height="1" fill="#ff2a4b"/>
+<rect x="210" y="153" width="148" height="1" fill="#ff2a4b"/>
+<rect x="210" y="93" width="1" height="60" fill="#ff2a4b"/>
+<rect x="357" y="93" width="1" height="60" fill="#ff2a4b"/>
+<text x="224" y="116" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14" fill="#ff7e92" xml:space="preserve">xcyOS</text>
+<text x="224" y="136" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">oxcyde · xcywm</text>
+<line x1="361" y1="123" x2="384" y2="123" stroke="#ff2a4b" stroke-width="1.5" class="flow" marker-end="url(#ar)"/>
+<rect x="388" y="92" width="148" height="62" fill="#121215"/>
+<rect x="388" y="92" width="148" height="1" fill="#4f5054"/>
+<rect x="388" y="153" width="148" height="1" fill="#4f5054"/>
+<rect x="388" y="93" width="1" height="60" fill="#4f5054"/>
+<rect x="535" y="93" width="1" height="60" fill="#4f5054"/>
+<text x="402" y="116" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14" fill="#dee1e6" xml:space="preserve">WAYLAND</text>
+<text x="402" y="136" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">xdg-shell · wl_seat</text>
+<line x1="539" y1="123" x2="562" y2="123" stroke="#ff2a4b" stroke-width="1.5" class="flow" marker-end="url(#ar)"/>
+<rect x="566" y="92" width="148" height="62" fill="#121215"/>
+<rect x="566" y="92" width="148" height="1" fill="#4f5054"/>
+<rect x="566" y="153" width="148" height="1" fill="#4f5054"/>
+<rect x="566" y="93" width="1" height="60" fill="#4f5054"/>
+<rect x="713" y="93" width="1" height="60" fill="#4f5054"/>
+<text x="580" y="116" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14" fill="#dee1e6" xml:space="preserve">winit 0.30</text>
+<text x="580" y="136" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">wayland only</text>
+<line x1="717" y1="123" x2="740" y2="123" stroke="#ff2a4b" stroke-width="1.5" class="flow" marker-end="url(#ar)"/>
+<rect x="744" y="92" width="148" height="62" fill="#121215"/>
+<rect x="744" y="92" width="148" height="1" fill="#ff2a4b"/>
+<rect x="744" y="153" width="148" height="1" fill="#ff2a4b"/>
+<rect x="744" y="93" width="1" height="60" fill="#ff2a4b"/>
+<rect x="891" y="93" width="1" height="60" fill="#ff2a4b"/>
+<text x="758" y="116" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14" fill="#ff7e92" xml:space="preserve">egui 0.38</text>
+<text x="758" y="136" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">whole-pixel skin</text>
+<line x1="895" y1="123" x2="918" y2="123" stroke="#ff2a4b" stroke-width="1.5" class="flow" marker-end="url(#ar)"/>
+<rect x="922" y="92" width="148" height="62" fill="#121215"/>
+<rect x="922" y="92" width="148" height="1" fill="#4f5054"/>
+<rect x="922" y="153" width="148" height="1" fill="#4f5054"/>
+<rect x="922" y="93" width="1" height="60" fill="#4f5054"/>
+<rect x="1069" y="93" width="1" height="60" fill="#4f5054"/>
+<text x="936" y="116" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14" fill="#dee1e6" xml:space="preserve">wgpu 30</text>
+<text x="936" y="136" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">vulkan only</text>
+<line x1="1073" y1="123" x2="1096" y2="123" stroke="#ff2a4b" stroke-width="1.5" class="flow" marker-end="url(#ar)"/>
+<rect x="1100" y="92" width="148" height="62" fill="#121215"/>
+<rect x="1100" y="92" width="148" height="1" fill="#4f5054"/>
+<rect x="1100" y="153" width="148" height="1" fill="#4f5054"/>
+<rect x="1100" y="93" width="1" height="60" fill="#4f5054"/>
+<rect x="1247" y="93" width="1" height="60" fill="#4f5054"/>
+<text x="1114" y="116" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14" fill="#dee1e6" xml:space="preserve">YOUR GPU</text>
+<text x="1114" y="136" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">zen 4 / zen 5 host</text>
+<rect x="32" y="190" width="394" height="74" fill="#070709"/>
+<rect x="32" y="190" width="394" height="1" fill="#4f5054"/>
+<rect x="32" y="263" width="394" height="1" fill="#4f5054"/>
+<rect x="32" y="191" width="1" height="72" fill="#4f5054"/>
+<rect x="425" y="191" width="1" height="72" fill="#4f5054"/>
+<text x="46" y="216" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">[x] DEPENDENCY TREE</text>
+<text x="46" y="240" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">no other display, GL or OS crate</text>
+<rect x="446" y="190" width="394" height="74" fill="#070709"/>
+<rect x="446" y="190" width="394" height="1" fill="#4f5054"/>
+<rect x="446" y="263" width="394" height="1" fill="#4f5054"/>
+<rect x="446" y="191" width="1" height="72" fill="#4f5054"/>
+<rect x="839" y="191" width="1" height="72" fill="#4f5054"/>
+<text x="460" y="216" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">[x] SOURCES</text>
+<text x="460" y="240" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">wayland loop · vulkan backend · needs a compositor</text>
+<rect x="860" y="190" width="394" height="74" fill="#070709"/>
+<rect x="860" y="190" width="394" height="1" fill="#4f5054"/>
+<rect x="860" y="263" width="394" height="1" fill="#4f5054"/>
+<rect x="860" y="191" width="1" height="72" fill="#4f5054"/>
+<rect x="1253" y="191" width="1" height="72" fill="#4f5054"/>
+<text x="874" y="216" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="13" fill="#dee1e6" xml:space="preserve">[x] BINARY</text>
+<text x="874" y="240" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="11" fill="#acaeb0" xml:space="preserve">links libc and nothing else at load time</text>
+<text x="32" y="288" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#ff2a4b" xml:space="preserve">cargo xtask scope</text>
+<text x="172" y="288" font-family="ui-monospace,'SFMono-Regular','Geist Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12" fill="#acaeb0" xml:space="preserve">runs these three in every local gate; a break stops the push</text>
+</g>
+</svg>
