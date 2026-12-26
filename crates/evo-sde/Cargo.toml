@@ -1,0 +1,16 @@
+[package]
+name = "evo-sde"
+description = "The game data evevoid needs, baked from eve's own files: item types, market groups, regions, systems, NPC stations, the five trade hubs, and eve's type search"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

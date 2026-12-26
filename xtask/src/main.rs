@@ -6,6 +6,8 @@
 //!   cargo xtask pictures   draw the golden pictures again (then look at them before committing)
 //!   cargo xtask oracle     rebuild the theme fixture from tools/oracle (compiles xcywm-px's own theme.rs)
 //!   cargo xtask modules DIR  rebuild the module table and its fixture from the eve checkout at DIR
+//!   cargo xtask sde DIR    bake the game data (types, groups, regions, systems, stations) and its search oracle from the eve checkout at DIR
+//!   cargo xtask esi DIR    rebuild the books and histories in ESI's shape that eve's own mock ESI makes, for the client's tests
 //!   cargo xtask hooks      rebuild the shell fixture: what xcysh's own loader and parser make of evevoid's manifest and bar lines
 //!   cargo xtask vendor     rebuild vendor/ from the registry (see vendor/README.md)
 //!   cargo xtask art        draw docs/art/*.svg from the real theme maths
@@ -29,6 +31,8 @@ fn main() -> ExitCode {
         "oracle" => oracle(),
         "modules" => modules(&rest),
         "market" => market(&rest),
+        "sde" => node_with_eve("sde", "tools/gen-sde.mjs", &rest),
+        "esi" => node_with_eve("esi", "tools/gen-esi-fixtures.mjs", &rest),
         "hooks" => hooks(),
         "vendor" => vendor(),
         "art" => art::run(&root()),
@@ -112,6 +116,11 @@ fn oracle() -> Res {
 fn modules(rest: &[String]) -> Res {
     let dir = rest.first().ok_or("cargo xtask modules DIR, where DIR is the eve checkout")?;
     run(Command::new("node").args(["tools/gen-modules.mjs", dir]))
+}
+
+fn node_with_eve(task: &str, script: &str, rest: &[String]) -> Res {
+    let dir = rest.first().ok_or_else(|| format!("cargo xtask {task} DIR, where DIR is the eve checkout"))?;
+    run(Command::new("node").args([script, dir]))
 }
 
 fn market(rest: &[String]) -> Res {

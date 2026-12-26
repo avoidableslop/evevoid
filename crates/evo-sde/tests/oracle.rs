@@ -1,0 +1,120 @@
+//! The baked data and its search against what eve's own files and `type-search.ts` say (`tools/gen-sde.mjs` writes the fixture).
+
+use evo_sde::{Sde, hubs};
+use serde_json::Value;
+
+fn fixture() -> Value {
+    serde_json::from_str(include_str!("fixtures/sde-oracle.json")).expect("the fixture is JSON")
+}
+
+#[test]
+fn the_counts_are_eves() {
+    let f = fixture();
+    let c = &f["counts"];
+    let n = |k: &str| c[k].as_u64().unwrap() as usize;
+    assert_eq!(Sde::get().counts(), [n("types"), n("groups"), n("regions"), n("systems"), n("stations")]);
+    assert_eq!(Sde::get().build, f["build"].as_u64().unwrap().to_string(), "the build the text says it was made from");
+}
+
+#[test]
+fn every_sampled_record_is_what_eves_file_has() {
+    let f = fixture();
+    let sde = Sde::get();
+    let r = &f["records"];
+    for t in r["types"].as_array().unwrap() {
+        let id = t["i"].as_u64().unwrap() as u32;
+        let got = sde.ty(id).unwrap_or_else(|| panic!("type {id} is missing"));
+        assert_eq!(got.name, t["n"].as_str().unwrap(), "type {id}");
+        assert_eq!(u64::from(got.group), t["g"].as_u64().unwrap(), "type {id} group");
+        assert_eq!(u64::from(got.market_group), t["m"].as_u64().unwrap(), "type {id} market group");
+        assert_eq!(got.volume, t["v"].as_f64(), "type {id} volume");
+    }
+    for g in r["groups"].as_array().unwrap() {
+        let got = sde.market_group(g["i"].as_u64().unwrap() as u32).unwrap();
+        assert_eq!((got.name, u64::from(got.parent)), (g["n"].as_str().unwrap(), g["p"].as_u64().unwrap()));
+    }
+    let regions = r["regions"].as_array().unwrap();
+    assert_eq!(sde.regions().len(), regions.len());
+    for x in regions {
+        assert_eq!(sde.region(x["i"].as_u64().unwrap() as u32).unwrap().name, x["n"].as_str().unwrap());
+    }
+    for s in r["systems"].as_array().unwrap() {
+        let got = sde.system(s["i"].as_u64().unwrap() as u32).unwrap();
+        assert_eq!((got.name, u64::from(got.region), got.security), (s["n"].as_str().unwrap(), s["r"].as_u64().unwrap(), s["s"].as_f64()));
+    }
+    for s in r["stations"].as_array().unwrap() {
+        let got = sde.station(s["i"].as_u64().unwrap() as u32).unwrap();
+        assert_eq!((got.name, u64::from(got.system), u64::from(got.region)), (s["n"].as_str().unwrap(), s["s"].as_u64().unwrap(), s["r"].as_u64().unwrap()));
+    }
+}
+
+#[test]
+fn the_search_answers_what_eves_type_search_answers() {
+    let f = fixture();
+    let sde = Sde::get();
+    let cases = f["search"].as_array().unwrap();
+    assert!(cases.len() > 300);
+    for c in cases {
+        let q = c["q"].as_str().unwrap();
+        let ids = |v: &Value| v.as_array().unwrap().iter().map(|x| x.as_u64().unwrap() as u32).collect::<Vec<_>>();
+        let got: Vec<u32> = sde.search(q, 24).iter().map(|t| t.id).collect();
+        assert_eq!(got, ids(&c["ids"]), "search {q:?}");
+        let top: Vec<u32> = sde.search(q, 1).iter().map(|t| t.id).collect();
+        assert_eq!(top, ids(&c["top"]), "top of {q:?}");
+        assert_eq!(sde.resolve(q).map(|t| t.id), c["resolved"].as_u64().map(|x| x as u32), "resolve {q:?}");
+    }
+}
+
+#[test]
+fn the_hubs_and_the_places_of_books_are_eves() {
+    let sde = Sde::get();
+    for h in hubs::HUBS {
+        assert_eq!(sde.region(h.region_id).unwrap().name, h.region);
+        let st = sde.station(h.station_id as u32).unwrap_or_else(|| panic!("{}", h.hub));
+        assert!(st.name.starts_with(h.hub), "{}: {}", h.hub, st.name);
+        assert_eq!(st.region, h.region_id, "the hub station is in the hub region");
+    }
+    assert_eq!(hubs::book_scope(34, 10000002), hubs::Scope { region_id: 10000002, station_id: Some(60003760) });
+    assert_eq!(hubs::book_scope(34, 10000001), hubs::Scope { region_id: 10000001, station_id: None });
+    assert_eq!(hubs::book_scope(44992, 10000002), hubs::Scope { region_id: 19000001, station_id: None });
+    assert_eq!(sde.ty(hubs::PLEX_TYPE_ID).unwrap().name, "PLEX");
+    assert_eq!(hubs::hub_named(" jita ").unwrap().hub, "Jita");
+    assert_eq!(hubs::hub_named("the forge").unwrap().hub, "Jita");
+    assert!(hubs::hub_named("nowhere").is_none());
+}
+
+#[test]
+fn the_market_tree_walks_up_to_a_root() {
+    let sde = Sde::get();
+    let trit = sde.ty(34).unwrap();
+    assert_eq!(trit.name, "Tritanium");
+    let path = sde.group_path(trit.market_group);
+    assert!(path.len() >= 2, "{path:?}");
+    assert_eq!(*path.last().unwrap(), sde.market_group(trit.market_group).unwrap().name);
+    assert!(sde.group_path(0).is_empty() && sde.group_path(u32::MAX).is_empty());
+}
+
+#[test]
+fn a_damaged_file_is_refused_with_the_line() {
+    for (text, want) in [
+        ("#types\tid\n\t1\tName\tx\t0\t\n", "line 2: group is not a number"),
+        ("#types\tid\n\t1\tName\t1\t0\n", "line 2: 4 fields, wanted 5"),
+        ("\t1\tName\t1\t0\t\n", "line 1: a row before any section"),
+        ("#unknown\n", "line 1: a section called"),
+        ("#types\tid\nno tab here\n", "line 2: a row that does not start with a tab"),
+        ("", "no types or no regions"),
+    ] {
+        let err = Sde::parse(Box::leak(text.to_string().into_boxed_str())).err().unwrap_or_else(|| panic!("{text:?} was accepted"));
+        assert!(err.0.starts_with(want), "{text:?}: {err}");
+    }
+}
+
+#[test]
+fn it_parses_fast_enough_to_do_at_start() {
+    let t = std::time::Instant::now();
+    let n = Sde::get().types().len();
+    let took = t.elapsed();
+    assert!(n > 20_000);
+    // generous: a debug build on a busy machine; the release build takes a few milliseconds
+    assert!(took < std::time::Duration::from_secs(3), "{took:?}");
+}

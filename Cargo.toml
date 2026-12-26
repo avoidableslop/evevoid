@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/evo-theme", "crates/evo-xcy", "crates/evo-ui", "crates/evo-core",
-    "crates/evo-market", "crates/evo-hooks", "crates/evevoid", "xtask"]
+    "crates/evo-market", "crates/evo-sde", "crates/evo-esi", "crates/evo-hooks", "crates/evevoid", "xtask"]
 default-members = ["crates/evevoid"]
 exclude = ["tools/oracle", "vendor"]
 
@@ -14,6 +14,7 @@ repository = "https://github.com/avoidableslop/evevoid"
 
 [workspace.dependencies]
 serde_json = "1"
+ureq = "3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

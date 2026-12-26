@@ -1,0 +1,15 @@
+[package]
+name = "evo-esi"
+description = "The public market side of CCP's ESI for evevoid: order books and price history, read with the cache, paging and rate rules CCP asks for"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
+ureq = { workspace = true }
+
+[lints]
+workspace = true
