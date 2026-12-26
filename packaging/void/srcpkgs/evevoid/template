@@ -3,12 +3,13 @@
 # checksum pin this repository's archive and move together, with revision.
 pkgname=evevoid
 version=0.1.0
-revision=1
+revision=2
 _commit=a2ee82bedb85f0bfd6336d2459b0ad061503a2f4
 archs="x86_64"
 build_style=cargo
 # opened at run time, so xbps-src cannot find them itself
-depends="vulkan-loader wayland libxkbcommon dbus xdg-utils"
+# Vulkan only: without a driver for the card the software one opens the window
+depends="vulkan-loader mesa-vulkan-lavapipe wayland libxkbcommon dbus xdg-utils"
 short_desc="EVE Online market, industry, intel and war desks, native for xcyOS"
 maintainer="xcyOS Project <https://os.xcy.cx>"
 license="MIT"
