@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use egui::{Color32, Context, CornerRadius, Id, Stroke, Style, TextStyle, Vec2, style::WidgetVisuals};
-use evo_theme::{Kind, Look};
+use evo_theme::Look;
 
 use crate::cv::col;
 use crate::fonts::{self, Faces};
@@ -70,8 +70,9 @@ pub fn style_for(look: &Look, faces: &Faces) -> Style {
     v.widgets.hovered = widget(t.surface_hi.alpha(1.0), t.red, t.text_hi);
     v.widgets.active = widget(t.selection.alpha(1.0), t.red, t.text_hi);
     v.widgets.open = widget(t.surface_hi.alpha(1.0), t.border, t.text);
-    // Tiny5 is drawn on its grid: glyphs at fractional offsets would blur it, the others read better with even spacing
-    v.text_options.subpixel_binning = look.style.kind != Kind::Pixel;
+    // every glyph on a whole pixel, in every style: Tiny5 is drawn on its grid and would blur otherwise, and the other faces come out crisper
+    // for it (the cost is spacing a hair less even, which at these sizes does not show)
+    v.text_options.subpixel_binning = false;
     s.spacing.item_spacing = Vec2::new(8.0, 8.0);
     s.spacing.button_padding = Vec2::new(12.0, 6.0);
     s.spacing.interact_size = Vec2::new(40.0, 28.0);

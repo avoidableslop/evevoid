@@ -7,9 +7,11 @@ pub mod cv;
 pub mod fonts;
 pub mod look_page;
 pub mod skin;
+pub mod vivid;
 pub mod widgets;
 
 pub use backdrop::Backdrop;
 pub use cv::{BoxStyle, Cv, col};
 pub use skin::{Skin, apply, clear_color};
+pub use vivid::Domain;
 pub use widgets::Tone;

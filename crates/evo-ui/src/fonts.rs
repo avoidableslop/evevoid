@@ -59,6 +59,10 @@ pub struct Faces {
     /// big figures: dot-matrix in modern and terminal, the pixel face in pixel
     pub figure: FontId,
     pub mono: FontId,
+    /// the smallest letter: the label over a figure, the ordinal of a card
+    pub micro: FontId,
+    /// a figure that stands alone (a KPI)
+    pub value: FontId,
 }
 
 pub fn faces(kind: Kind) -> Faces {
@@ -70,6 +74,8 @@ pub fn faces(kind: Kind) -> Faces {
             head: FontId::new(24.0, tiny5()),
             figure: FontId::new(32.0, tiny5()),
             mono: FontId::new(16.0, tiny5()),
+            micro: FontId::new(16.0, tiny5()),
+            value: FontId::new(24.0, tiny5()),
         },
         Kind::Terminal => Faces {
             body: FontId::new(14.0, geist_mono()),
@@ -78,6 +84,8 @@ pub fn faces(kind: Kind) -> Faces {
             head: FontId::new(20.0, geist_mono()),
             figure: FontId::new(34.0, doto()),
             mono: FontId::new(14.0, geist_mono()),
+            micro: FontId::new(11.0, geist_mono()),
+            value: FontId::new(22.0, geist_mono()),
         },
         Kind::Modern => Faces {
             body: FontId::new(14.0, geist()),
@@ -86,6 +94,8 @@ pub fn faces(kind: Kind) -> Faces {
             head: FontId::new(22.0, geist()),
             figure: FontId::new(34.0, doto()),
             mono: FontId::new(13.0, geist_mono()),
+            micro: FontId::new(11.0, geist_mono()),
+            value: FontId::new(22.0, geist_mono()),
         },
     }
 }

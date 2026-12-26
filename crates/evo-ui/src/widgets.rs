@@ -37,6 +37,15 @@ pub fn label_galley(ui: &Ui, sk: &Skin, text: &str, c: C) -> Arc<Galley> {
     ui.painter().layout_job(job)
 }
 
+/// capitals with air between the letters, the way eve.xcy.cx sets its small labels (`.2em` there; `spacing` is in logical pixels here)
+pub fn spaced(ui: &Ui, text: &str, font: &egui::FontId, c: C, spacing: f32) -> Arc<Galley> {
+    let mut job = LayoutJob::simple_singleline(text.to_uppercase(), font.clone(), col(c));
+    for s in &mut job.sections {
+        s.format = TextFormat { extra_letter_spacing: spacing, ..s.format.clone() };
+    }
+    ui.painter().layout_job(job)
+}
+
 /// text with its top-left corner on a whole pixel; returns its width
 pub fn text(cv: &mut Cv, g: Arc<Galley>, x: f32, y: f32) -> f32 {
     let w = g.size().x;
@@ -260,37 +269,97 @@ pub fn slider(ui: &mut Ui, v: &mut f32, label: &str, value_text: &str, segments:
     resp
 }
 
-/// the mark that opens a group of settings
-pub fn section(ui: &mut Ui, title: &str) {
+/// what a panel's header says: `// 01  TITLE  note ........ 3`, the grammar of eve.xcy.cx's panels
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Head<'a> {
+    /// the ordinal of the panel on its page
+    pub n: Option<usize>,
+    pub title: &'a str,
+    /// what the title is about, in the warning colour
+    pub note: &'a str,
+    /// a count at the right edge
+    pub count: Option<usize>,
+    /// the colour of the mark and the wash; the page's own when `None`
+    pub tint: Option<C>,
+}
+
+/// the header of a panel
+pub fn head(ui: &mut Ui, h: Head) {
     let sk = Skin::get(ui.ctx());
     let t = sk.look.theme;
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
+    let kind = sk.look.style.kind;
+    let tint = h.tint.unwrap_or(t.red);
+    let height = if kind == Kind::Pixel { 30.0 } else { 32.0 };
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     if !ui.is_rect_visible(rect) {
         return;
     }
     let (x, y, w) = (rect.min.x, rect.min.y, rect.width());
     let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
-    match sk.look.style.kind {
-        Kind::Terminal => {
-            cv.fill(r(x, y + 12.0, 12.0, 1.0), t.dim);
-            let g = galley(ui, title, &sk.faces.body, t.accent_text());
-            let tw = text_mid(&mut cv, g, x + 20.0, r(x, y + 2.0, w, 20.0));
-            cv.fill(r(x + 28.0 + tw, y + 12.0, (w - 28.0 - tw).max(0.0), 1.0), t.border);
-        }
-        Kind::Modern => {
-            cv.fill(r(x, y + 9.0, 6.0, 6.0), t.red);
-            let g = label_galley(ui, &sk, title, t.text);
-            let tw = text_mid(&mut cv, g, x + 16.0, r(x, y + 2.0, w, 20.0));
-            cv.fill(r(x + 26.0 + tw, y + 12.0, (w - 26.0 - tw).max(0.0), 1.0), t.border);
-        }
-        Kind::Pixel => {
-            cv.fill(r(x, y + 7.0, 6.0, 6.0), t.red);
-            let g = galley(ui, title, &sk.faces.body, t.text);
-            text_mid(&mut cv, g, x + 14.0, r(x, y, w, 20.0));
-            cv.fill(r(x, y + 24.0, w, 1.0), t.border);
-        }
+    // the wash of the domain runs in from the left edge and is gone by the middle of the panel
+    cv.wash_h(r(x - 14.0, y - 6.0, (w + 28.0) * 0.55, height + 6.0), tint.alpha(0.075), tint.alpha(0.0));
+    let mid = r(x, y, w, height - 4.0);
+    let mark = tint.alpha(0.75);
+    let mut cx = x;
+    let faint = t.text_faint;
+    let slashes = galley(ui, "//", &sk.faces.small, mark);
+    cx += text_mid(&mut cv, slashes, cx, mid) + 8.0;
+    if let Some(n) = h.n {
+        let g = galley(ui, &format!("{n:02}"), &sk.faces.small, faint);
+        cx += text_mid(&mut cv, g, cx, mid) + 8.0;
+    }
+    let title =
+        if kind == Kind::Pixel { galley(ui, h.title, &sk.faces.body, t.text) } else { spaced(ui, h.title, &sk.faces.micro, t.text_hi.lerp(t.text, 0.4), 2.0) };
+    cx += text_mid(&mut cv, title, cx, mid) + 18.0;
+    if !h.note.is_empty() {
+        let g = galley(ui, h.note, &sk.faces.small, t.warn);
+        text_mid(&mut cv, g, cx, mid);
+    }
+    if let Some(n) = h.count {
+        let g = galley(ui, &n.to_string(), &sk.faces.small, faint);
+        text_right(&mut cv, g, mid);
+    }
+    cv.fill(r(x, y + height - 3.0, w, 1.0), t.border.lerp(t.bg, 0.45));
+    paint(ui, cv);
+}
+
+/// the mark that opens a group of settings
+pub fn section(ui: &mut Ui, title: &str) {
+    head(ui, Head { title, ..Head::default() });
+}
+
+/// a stat tile: a spaced label, one big figure in the colour of what it says, a line under it. The tile leans into that colour from its
+/// top left corner, so a strip of them reads at a glance (green is a profit, red a loss).
+pub fn kpi(ui: &mut Ui, size: Vec2, label: &str, value: &str, sub: &str, tone: Option<C>) -> Response {
+    let sk = Skin::get(ui.ctx());
+    let t = sk.look.theme;
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    if !ui.is_rect_visible(rect) {
+        return resp;
+    }
+    let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
+    let fill = crate::backdrop::tile_plate(ui.ctx(), t.surface, t.panel);
+    cv.fill(rect, fill);
+    if let Some(c) = tone {
+        cv.wash(rect, c.alpha(0.13), c.alpha(0.03), c.alpha(0.03), c.alpha(0.0));
+        cv.fill(r(rect.min.x, rect.min.y, 2.0, rect.height()), c.alpha(0.55));
+    }
+    cv.outline(rect, t.border, 1.0);
+    let (x, y) = (rect.min.x + 12.0, rect.min.y + 9.0);
+    let l = spaced(ui, &format!(":: {label}"), &sk.faces.micro, t.text_faint, 1.6);
+    text(&mut cv, l, x, y);
+    let ink = tone.map_or(t.text_hi, |c| t.legible(c));
+    let v = galley(ui, value, &sk.faces.value, ink);
+    // a figure wider than its tile steps down to the body face rather than run over the edge
+    let v = if v.size().x > rect.width() - 24.0 { galley(ui, value, &sk.faces.body, ink) } else { v };
+    let vh = v.size().y.max(sk.faces.value.size);
+    text(&mut cv, v, x, y + 17.0);
+    if !sub.is_empty() {
+        let g = galley(ui, sub, &sk.faces.small, t.text_dim);
+        text(&mut cv, g, x, y + 17.0 + vh + 2.0);
     }
     paint(ui, cv);
+    resp
 }
 
 /// a panel: the box things sit in, drawn behind them once their size is known
@@ -380,4 +449,71 @@ pub fn chip(ui: &mut Ui, text_: &str, c: C) -> Response {
         paint(ui, cv);
     }
     resp
+}
+
+/// a mark you can press: a bordered word that leans into the page's colour under the pointer
+pub fn chip_button(ui: &mut Ui, text_: &str) -> Response {
+    let sk = Skin::get(ui.ctx());
+    let t = sk.look.theme;
+    let g = galley(ui, text_, &sk.faces.micro, t.text_dim);
+    let (rect, resp) = ui.allocate_exact_size(vec2(g.size().x + 20.0, 24.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let hov = resp.hovered();
+        let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
+        if hov {
+            cv.fill(rect, t.red.alpha(0.08));
+        }
+        cv.outline(rect, if hov { t.red.alpha(0.7) } else { t.border.lerp(t.text_faint, 0.25) }, 1.0);
+        let g = galley(ui, text_, &sk.faces.micro, if hov { t.text_hi } else { t.text_dim });
+        text_center(&mut cv, g, rect);
+        paint(ui, cv);
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// how wide [`nav_tab`] is: the code, and the name when there is room for it
+pub fn nav_tab_width(ui: &Ui, code: &str, name: Option<&str>) -> f32 {
+    let sk = Skin::get(ui.ctx());
+    let t = sk.look.theme;
+    let c = spaced(ui, code, &sk.faces.small, t.text, 1.4).size().x;
+    let n = name.map_or(0.0, |n| spaced(ui, n, &sk.faces.micro, t.text, 1.4).size().x + 8.0);
+    (c + n + 26.0).max(52.0)
+}
+
+/// a tab of the module bar: its code, the name beside it when there is room, and the colour of its domain when it is the page in view
+/// (a wash rising from a bar under it, the way the web app's armed tab is lit)
+pub fn nav_tab(ui: &mut Ui, code: &str, name: Option<&str>, tone: C, on: bool) -> Response {
+    let sk = Skin::get(ui.ctx());
+    let t = sk.look.theme;
+    let width = nav_tab_width(ui, code, name);
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 34.0), Sense::click());
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, code));
+    if !ui.is_rect_visible(rect) {
+        return resp;
+    }
+    let hov = resp.hovered();
+    let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
+    if on {
+        cv.wash_v(r(rect.min.x, rect.min.y, rect.width(), rect.height()), tone.alpha(0.0), tone.alpha(0.2));
+        cv.fill(r(rect.min.x, rect.max.y - 2.0, rect.width(), 2.0), tone);
+    } else if hov {
+        cv.wash_v(rect, tone.alpha(0.0), tone.alpha(0.09));
+        cv.fill(r(rect.min.x, rect.max.y - 1.0, rect.width(), 1.0), tone.alpha(0.6));
+    }
+    let ink = if on {
+        t.text_hi
+    } else if hov {
+        t.text
+    } else {
+        t.text_dim
+    };
+    let g = spaced(ui, code, &sk.faces.small, if on { tone.lerp(t.text_hi, 0.35) } else { ink }, 1.4);
+    let mut x = rect.min.x + 13.0;
+    x += text_mid(&mut cv, g, x, rect) + 8.0;
+    if let Some(n) = name {
+        let g = spaced(ui, n, &sk.faces.micro, if on { t.text } else { t.text_faint }, 1.4);
+        text_mid(&mut cv, g, x, rect);
+    }
+    paint(ui, cv);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }

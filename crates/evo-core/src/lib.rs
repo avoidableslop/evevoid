@@ -5,5 +5,6 @@
 pub mod format;
 pub mod modules;
 mod table;
+pub mod wave;
 
 pub use modules::{AppAction, AppPage, GROUPS, Group, MODULES, Module, Switch, app_action, app_page, domain_of, module_at, resolve_command, search_modules};

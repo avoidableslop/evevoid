@@ -11,11 +11,12 @@ use evo_core::{AppAction, AppPage, MODULES, Module, Switch, app_action, app_page
 use evo_theme::backdrop::Mode;
 use evo_theme::{Look, Settings};
 use evo_ui::cv::{BoxStyle, Cv, r};
-use evo_ui::widgets::{self, Tone, galley, label_galley};
-use evo_ui::{Backdrop, Skin, look_page};
+use evo_ui::widgets::{self, Tone, galley};
+use evo_ui::{Backdrop, Domain, Skin, look_page};
 use evo_xcy::{Source, Store, Watcher};
 
 use crate::desk::{Desk, feed::Feed};
+use crate::home::Go;
 use crate::xcyos::{self, Act, Hooks};
 
 const PAGE_MAX: f32 = 1240.0;
@@ -72,6 +73,8 @@ pub struct App {
     source: Source,
     oxcyde_present: bool,
     look: Look,
+    /// the look of the page in view: the base look with the domain's accent and the surfaces on a black floor
+    lit: Option<(Domain, Settings, Look)>,
     fixed: bool,
     view: View,
     cmd: String,
@@ -109,6 +112,7 @@ impl App {
             source: Source::Own,
             oxcyde_present: false,
             look: Look::default(),
+            lit: None,
             fixed,
             view: opts.view.unwrap_or(View::Home),
             cmd: String::new(),
@@ -135,13 +139,32 @@ impl App {
             }
             None => app.reload(),
         }
-        evo_ui::apply(ctx, &app.look);
+        let page = app.page_look().clone();
+        evo_ui::apply(ctx, &page);
         app
     }
 
     /// the look in force
     pub fn look(&self) -> &Look {
         &self.look
+    }
+
+    /// which part of eve the page in view belongs to: it decides the colour of the page
+    fn domain(&self) -> Domain {
+        match &self.view {
+            View::Module(m, _) => crate::home::domain_of(m.group),
+            View::Home | View::Look | View::Xcyos => Domain::Home,
+        }
+    }
+
+    /// the look the page in view is drawn in, rebuilt only when the domain or the settings changed
+    fn page_look(&mut self) -> &Look {
+        let dom = self.domain();
+        if !self.lit.as_ref().is_some_and(|(d, s, _)| *d == dom && *s == self.settings) {
+            let look = evo_ui::vivid::for_domain(&self.settings, &self.look, dom);
+            self.lit = Some((dom, self.settings.clone(), look));
+        }
+        &self.lit.as_ref().expect("just set").2
     }
 
     /// the settings in force (what the Look page edits)
@@ -276,7 +299,8 @@ impl App {
         if !self.fixed && self.dirty.swap(false, Ordering::AcqRel) {
             self.reload();
         }
-        evo_ui::apply(&ctx, &self.look);
+        let page = self.page_look().clone();
+        evo_ui::apply(&ctx, &page);
         self.save_if_due(&ctx);
         if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K)) {
             self.cmd_focus = true;
@@ -284,10 +308,10 @@ impl App {
         // first, so everything else of the frame is drawn over it; a fixed clock is a picture, which nothing wakes
         let mode = self.backdrop_mode();
         let secs = self.clock.unwrap_or_else(|| ctx.input(|i| i.time));
-        self.backdrop.paint(&ctx, &self.look, mode, secs, self.clock.is_none(), self.view != View::Home);
-        self.bar(ui);
+        self.backdrop.paint(&ctx, &page, mode, secs, self.clock.is_none(), self.view != View::Home);
+        self.bar(ui, &page);
         self.footer(ui);
-        let t = self.look.theme;
+        let t = page.theme;
         // the backdrop paints the floor itself; without it the body does
         let floor = if mode == Mode::Off { Frame::NONE.fill(evo_ui::cv::col(t.bg)) } else { Frame::NONE };
         egui::CentralPanel::default().frame(floor).show(ui, |ui| {
@@ -313,9 +337,16 @@ impl App {
             View::Look => self.look_page(ui),
             View::Xcyos => self.xcyos_page(ui),
         }
-        if let Some(m) = go {
-            let ctx = ui.ctx().clone();
-            self.go_hit(&ctx, Hit::Module(m));
+        let ctx = ui.ctx().clone();
+        match go {
+            Some(Go::Module(m)) => self.go_hit(&ctx, Hit::Module(m)),
+            Some(Go::Run(c)) => {
+                if !self.run(&ctx, c) {
+                    self.notice = Some(format!("no command called {c:?}"));
+                }
+            }
+            Some(Go::Palette) => self.cmd_focus = true,
+            None => {}
         }
     }
 
@@ -387,63 +418,96 @@ impl App {
         }
     }
 
-    fn bar(&mut self, ui: &mut Ui) {
-        let t = self.look.theme;
+    fn bar(&mut self, ui: &mut Ui, page: &Look) {
+        let t = page.theme;
         let ppp = ui.ctx().pixels_per_point();
         egui::Panel::top("bar").frame(Frame::NONE).exact_size(46.0).show(ui, |ui| {
             let rect = ui.max_rect();
-            let mut cv = Cv::new(&self.look, ppp);
+            let mut cv = Cv::new(page, ppp);
             cv.fill(rect, evo_ui::backdrop::plate(ui.ctx(), t.panel, evo_ui::backdrop::BAR));
             cv.fill(r(rect.min.x, rect.max.y - 1.0, rect.width(), 1.0), t.border);
             ui.painter().add(cv.finish());
-            let inner = rect.shrink2(vec2(14.0, 8.0));
+            let inner = rect.shrink2(vec2(14.0, 6.0));
             ui.scope_builder(UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)), |ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.spacing_mut().item_spacing.x = 2.0;
                 self.brand(ui);
-                if ui.available_width() > self.rail_width(ui) {
-                    ui.add_space(10.0);
+                // the names beside the codes when the bar is wide enough, the codes alone when it is not, nothing when not even those fit
+                let names = if ui.available_width() > self.rail_width(ui, true) {
+                    Some(true)
+                } else if ui.available_width() > self.rail_width(ui, false) {
+                    Some(false)
+                } else {
+                    None
+                };
+                if let Some(names) = names {
+                    ui.add_space(14.0);
                     for m in MODULES.iter().filter(|m| m.nav) {
                         let on = match &self.view {
                             View::Home => m.code == "HOME",
                             View::Module(cur, _) => cur.code == m.code,
                             View::Look | View::Xcyos => false,
                         };
-                        if widgets::button(ui, m.code, Tone::Ghost, on, true).clicked() {
+                        let tone = evo_ui::vivid::colour(&t, crate::home::domain_of(m.group));
+                        if widgets::nav_tab(ui, m.code, names.then_some(m.name), tone, on).clicked() {
                             self.go_hit(ui.ctx(), Hit::Module(m));
                         }
                     }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
                     if widgets::button(ui, "LOOK", Tone::Ghost, self.view == View::Look, true).clicked() {
                         self.view = View::Look;
                     }
                     if widgets::button(ui, "XCYOS", Tone::Ghost, self.view == View::Xcyos, true).clicked() {
                         self.view = View::Xcyos;
                     }
+                    self.clock_text(ui);
                     self.command_line(ui);
                 });
             });
         });
     }
 
-    /// the width the bar needs, after the brand, before the module rail fits beside the command line and the two buttons: it is as wide as the
-    /// type of the style in force makes the codes
-    fn rail_width(&self, ui: &Ui) -> f32 {
+    /// the time in UTC, as eve.xcy.cx's bar shows it; a picture has a fixed one. A window asks to be woken for the next second only while it
+    /// is in focus, so an idle one in the background costs nothing.
+    fn clock_text(&self, ui: &mut Ui) {
         let sk = Skin::get(ui.ctx());
         let t = sk.look.theme;
-        let rail: f32 = MODULES.iter().filter(|m| m.nav).map(|m| (galley(ui, m.code, &sk.faces.body, t.text).size().x + 28.0).max(64.0) + 6.0).sum();
-        // what is left of the bar is the command line (320), LOOK and XCYOS, and the gap between them and the rail
-        rail + 320.0 + 126.0
+        let secs = match self.clock {
+            Some(_) => 12 * 3600,
+            None => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) % 86_400,
+        };
+        let text = format!("{:02}:{:02}:{:02} UTC", secs / 3600, secs / 60 % 60, secs % 60);
+        let g = widgets::spaced(ui, &text, &sk.faces.micro, t.text_faint, 1.2);
+        let (rect, _) = ui.allocate_exact_size(vec2(g.size().x + 14.0, 28.0), Sense::hover());
+        let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
+        widgets::text_center(&mut cv, g, rect);
+        ui.painter().add(cv.finish());
+        if self.clock.is_none() && ui.ctx().input(|i| i.focused) {
+            ui.ctx().request_repaint_after(Duration::from_millis(1000));
+        }
+    }
+
+    /// the width the bar needs, after the brand, before the module rail fits beside the command line, the clock and the two buttons: it is
+    /// as wide as the type of the style in force makes the tabs
+    fn rail_width(&self, ui: &Ui, names: bool) -> f32 {
+        let rail: f32 = MODULES.iter().filter(|m| m.nav).map(|m| widgets::nav_tab_width(ui, m.code, names.then_some(m.name)) + 2.0).sum();
+        // what is left of the bar is the command line (320), the clock, LOOK and XCYOS, and the gap between them and the rail
+        rail + 320.0 + 110.0 + 126.0 + 24.0
     }
 
     fn brand(&self, ui: &mut Ui) {
         let sk = Skin::get(ui.ctx());
         let t = sk.look.theme;
-        let g = label_galley(ui, &sk, "evevoid", t.text);
-        let (rect, resp) = ui.allocate_exact_size(vec2(g.size().x + 22.0, 28.0), Sense::click());
+        let eve = widgets::spaced(ui, "eve", &sk.faces.body, t.text_hi, 2.0);
+        let rest = widgets::spaced(ui, "evevoid", &sk.faces.micro, t.text_faint, 1.4);
+        let (rect, resp) = ui.allocate_exact_size(vec2(eve.size().x + rest.size().x + 52.0, 30.0), Sense::click());
         let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
-        cv.fill(r(rect.min.x, rect.center().y - 3.0, 6.0, 6.0), t.red);
-        widgets::text_mid(&mut cv, g, rect.min.x + 16.0, rect);
+        cv.fill(r(rect.min.x, rect.center().y - 4.0, 8.0, 8.0), t.red);
+        let mut x = rect.min.x + 20.0;
+        x += widgets::text_mid(&mut cv, eve, x, rect) + 10.0;
+        cv.fill(r(x, rect.center().y - 8.0, 1.0, 16.0), t.border.lerp(t.text_faint, 0.4));
+        widgets::text_mid(&mut cv, rest, x + 10.0, rect);
         ui.painter().add(cv.finish());
         if resp.clicked() {
             ui.ctx().request_repaint();
@@ -590,10 +654,12 @@ impl App {
                 src,
                 self.backdrop_mode().word()
             );
-            let g = galley(ui, &left, &sk.faces.small, t.text_faint);
-            widgets::text_mid(&mut cv, g, rect.min.x + 14.0, rect);
+            // a lit square for "up", then the state in small spaced capitals like the web app's footer
+            cv.fill(r(rect.min.x + 14.0, rect.center().y - 3.0, 6.0, 6.0), t.ok);
+            let g = widgets::spaced(ui, &left, &sk.faces.micro, t.text_faint, 1.2);
+            widgets::text_mid(&mut cv, g, rect.min.x + 28.0, rect);
             let right = self.notice.clone().unwrap_or_else(|| "Ctrl+K  command".to_string());
-            let g = galley(ui, &right, &sk.faces.small, if self.notice.is_some() { t.err } else { t.text_faint });
+            let g = widgets::spaced(ui, &right, &sk.faces.micro, if self.notice.is_some() { t.err } else { t.text_faint }, 1.2);
             widgets::text_right(&mut cv, g, r(rect.min.x, rect.min.y, rect.width() - 14.0, rect.height()));
             ui.painter().add(cv.finish());
         });

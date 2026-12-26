@@ -51,6 +51,8 @@ eve modules.ts ────────────────executed───
 
 Apps of oxcyde read `~/.config/xcywm/style.json`: `preset` (modern, terminal, pixel), `palette` (one of fifteen ids), `accent`, `light`, `tint`, `lift`, `inner`, `colors`, `highContrast`, `readabilityGuard`, `corners`, `shadow`, `bevel`, `cells`, `smooth`, `animations`, `reduceMotion`, and more. evevoid honours the ones it draws with. **Follow oxcyde** (default) reads them live; switching it off on the Look page starts from what was being followed and keeps the person's own in `~/.config/evevoid/look.json`. evevoid never writes into `~/.config/xcywm`.
 
+On top of the contract there is the **lit layer** (ADR 0009): on a dark theme the surfaces are pulled towards black, and each part of the app (market, industry, intel, war) draws with its own accent through the ordinary accent setting, the way eve.xcy.cx's pages do. The colours the theme gives meaning (text, ok, warn, err) are never changed, and light themes are left alone.
+
 ## How it is checked
 
 | what | how |

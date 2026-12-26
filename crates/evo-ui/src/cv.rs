@@ -94,6 +94,32 @@ impl<'a> Cv<'a> {
         self.shapes.push(Shape::rect_filled(Rect::from_min_max(Pos2::new(x0, y0), Pos2::new(x1, y1)), 0.0, col(c)));
     }
 
+    /// a rectangle whose four corners carry their own colour: a wash. The edges sit on whole pixels like every other box; only the
+    /// colour inside runs. Colours are straight (not premultiplied) and may be translucent.
+    pub fn wash(&mut self, rect: Rect, tl: C, tr: C, bl: C, br: C) {
+        let (x0, y0, x1, y1) = (self.snap(rect.min.x), self.snap(rect.min.y), self.snap(rect.max.x), self.snap(rect.max.y));
+        if x1 <= x0 || y1 <= y0 || [tl, tr, bl, br].iter().all(|c| c.a() == 0) {
+            return;
+        }
+        let mut mesh = egui::Mesh::default();
+        for (p, c) in [(pos2(x0, y0), tl), (pos2(x1, y0), tr), (pos2(x1, y1), br), (pos2(x0, y1), bl)] {
+            mesh.colored_vertex(p, col(c));
+        }
+        mesh.add_triangle(0, 1, 2);
+        mesh.add_triangle(0, 2, 3);
+        self.shapes.push(Shape::mesh(mesh));
+    }
+
+    /// left to right, `from` to `to`
+    pub fn wash_h(&mut self, rect: Rect, from: C, to: C) {
+        self.wash(rect, from, to, from, to);
+    }
+
+    /// top to bottom, `from` to `to`
+    pub fn wash_v(&mut self, rect: Rect, from: C, to: C) {
+        self.wash(rect, from, from, to, to);
+    }
+
     pub fn outline(&mut self, rect: Rect, c: C, s: f32) {
         self.fill(r(rect.min.x, rect.min.y, rect.width(), s), c);
         self.fill(r(rect.min.x, rect.max.y - s, rect.width(), s), c);

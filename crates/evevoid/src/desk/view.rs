@@ -6,9 +6,9 @@ use evo_esi::HistoryDay;
 use evo_market::Fees;
 use evo_sde::Type;
 use evo_theme::C;
-use evo_ui::cv::{BoxStyle, Cv, r};
-use evo_ui::widgets::{self, galley, label_galley, text, text_right};
-use evo_ui::{Skin, backdrop};
+use evo_ui::Skin;
+use evo_ui::cv::{Cv, r};
+use evo_ui::widgets::{self, galley, label_galley, spaced, text, text_right};
 
 use super::model::{self, Lane, ROWS, Side, Snap, Stats};
 
@@ -48,10 +48,13 @@ pub fn header(ui: &mut Ui, ty: &Type, sde: &evo_sde::Sde, status: &Status, now: 
     let t = sk.look.theme;
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 76.0), Sense::hover());
     let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
-    let g = label_galley(ui, &sk, "MKT", t.accent_text());
-    let w = text(&mut cv, g, rect.min.x, rect.min.y);
+    // the page's own colour on the tag, the market tree in small spaced capitals after it
+    let g = spaced(ui, "MKT", &sk.faces.micro, t.accent_text(), 2.0);
+    let w = text(&mut cv, g, rect.min.x, rect.min.y + 2.0);
+    cv.fill(r(rect.min.x + w + 8.0, rect.min.y + 2.0, 1.0, 12.0), t.border.lerp(t.text_faint, 0.4));
     let path = sde.group_path(ty.market_group).join("  ›  ");
-    put(ui, &mut cv, &path, &sk.faces.small, t.text_faint, rect.min.x + w + 12.0, rect.min.y + 1.0);
+    let g = spaced(ui, &path, &sk.faces.micro, t.text_faint, 1.2);
+    text(&mut cv, g, rect.min.x + w + 18.0, rect.min.y + 2.0);
     put(ui, &mut cv, ty.name, &sk.faces.head, t.text, rect.min.x, rect.min.y + 22.0);
     let m3 = ty.volume.map_or(String::new(), |v| format!("  ·  {} m³", vol(Some(v))));
     put(ui, &mut cv, &format!("#{}{m3}  ·  {hub}", ty.id), &sk.faces.body, t.text_dim, rect.min.x, rect.min.y + 54.0);
@@ -91,24 +94,6 @@ fn clip(s: &str, n: usize) -> String {
     if s.chars().count() <= n { s.to_string() } else { format!("{}…", s.chars().take(n - 1).collect::<String>()) }
 }
 
-/// one figure in a box: what it is, the number, and a line under it
-fn kpi(ui: &mut Ui, w: f32, label: &str, value: &str, sub: &str, c: C) {
-    let sk = Skin::get(ui.ctx());
-    let t = sk.look.theme;
-    let (rect, _) = ui.allocate_exact_size(vec2(w, 78.0), Sense::hover());
-    let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
-    let fill = backdrop::tile_plate(ui.ctx(), t.surface, t.panel);
-    cv.pxbox(rect, &BoxStyle::new(fill, t.border).bevel(true).shadow(2.0));
-    let g = label_galley(ui, &sk, label, t.text_faint);
-    text(&mut cv, g, rect.min.x + 12.0, rect.min.y + 8.0);
-    let v = galley(ui, &clip(value, 18), &sk.faces.head, c);
-    // a figure wider than its box shrinks to the body face rather than run over the edge
-    let v = if v.size().x > w - 20.0 { galley(ui, &clip(value, 18), &sk.faces.body, c) } else { v };
-    text(&mut cv, v, rect.min.x + 12.0, rect.min.y + 26.0);
-    put(ui, &mut cv, &clip(sub, 30), &sk.faces.small, t.text_dim, rect.min.x + 12.0, rect.min.y + 56.0);
-    ui.painter().add(cv.finish());
-}
-
 pub fn kpis(ui: &mut Ui, s: &Snap) {
     let sk = Skin::get(ui.ctx());
     let t = sk.look.theme;
@@ -120,16 +105,17 @@ pub fn kpis(ui: &mut Ui, s: &Snap) {
         Some(tr) => (money(tr.net), format!("{} on {}", pct(some(tr.roi), 1), money(tr.bid)), if tr.net >= 0.0 { bid } else { ask }),
         None => ("—".into(), "needs both sides".into(), t.text_dim),
     };
-    let items: Vec<(String, String, String, C)> = vec![
-        ("best ask".into(), side(s.best.sell), format!("{} units  ·  {} orders", num(some(s.asks.units())), num(some(s.asks.orders as f64))), ask),
-        ("best bid".into(), side(s.best.buy), format!("{} units  ·  {} orders", num(some(s.bids.units())), num(some(s.bids.orders as f64))), bid),
+    let flip = (flip.0, flip.1, s.trade.is_some().then_some(flip.2));
+    let items: Vec<(String, String, String, Option<C>)> = vec![
+        ("best ask".into(), side(s.best.sell), format!("{} units  ·  {} orders", num(some(s.asks.units())), num(some(s.asks.orders as f64))), Some(ask)),
+        ("best bid".into(), side(s.best.buy), format!("{} units  ·  {} orders", num(some(s.bids.units())), num(some(s.bids.orders as f64))), Some(bid)),
         (
             "spread".into(),
             s.spread.map_or("—".into(), |x| pct(some(x), 2)),
             s.best.sell.zip(s.best.buy).map_or(String::new(), |(a, b)| format!("{} between", money(a - b))),
-            t.text,
+            Some(t.warn),
         ),
-        ("middle".into(), side(s.mid), change, t.text),
+        ("middle".into(), side(s.mid), change, None),
         ("station trade".into(), flip.0, flip.1, flip.2),
     ];
     let per_row = if ui.available_width() >= 760.0 { 5 } else { 3 };
@@ -139,7 +125,7 @@ pub fn kpis(ui: &mut Ui, s: &Snap) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
             for (l, v, sub, c) in row {
-                kpi(ui, w, l, v, sub, *c);
+                widgets::kpi(ui, vec2(w, 84.0), l, v, &clip(sub, 34), *c);
             }
         });
     }
@@ -161,19 +147,36 @@ pub fn depth_chart(ui: &mut Ui, s: &Snap) {
     let plot = r(rect.min.x, rect.min.y, rect.width(), h - 22.0);
     let base = plot.max.y;
     let most = s.asks.units_to(hi, true).max(s.bids.units_to(lo, false));
-    cv.fill(r(plot.min.x, base, plot.width(), 1.0), t.border);
+    // a quiet grid: a line at each quarter of the deepest side
+    for q in 1..=3 {
+        let gy = (base - (plot.height() - 8.0) * q as f32 / 4.0).round();
+        cv.fill(r(plot.min.x, gy, plot.width(), 1.0), t.border.alpha(0.55));
+    }
+    cv.fill(r(plot.min.x, base, plot.width(), 1.0), t.border.lerp(t.text_faint, 0.35));
     if most > 0.0 {
         let step = 2.0;
         let cols = (plot.width() / step).floor() as usize;
         let (bid, ask) = (t.legible(t.ok), t.legible(t.err));
+        let mut prev: Option<(f32, C)> = None;
         for i in 0..cols {
             let x = plot.min.x + i as f32 * step;
             let price = lo + (i as f64 + 0.5) / cols as f64 * (hi - lo);
             let (units, c) = if price <= mid { (s.bids.units_to(price, false), bid) } else { (s.asks.units_to(price, true), ask) };
             let ph = ((units / most) as f32 * (plot.height() - 8.0)).round();
             if ph >= 1.0 {
-                cv.fill(r(x, base - ph, step, ph), c.alpha(0.30));
+                // each column leans from the colour of its side at the top into nothing at the floor
+                cv.wash_v(r(x, base - ph, step, ph), c.alpha(0.46), c.alpha(0.04));
                 cv.fill(r(x, base - ph, step, 1.0), c);
+                // and the step to its neighbour is drawn too, so the outline is one unbroken line
+                if let Some((py, pc)) = prev {
+                    let (y0, y1) = ((base - ph).min(py), (base - ph).max(py));
+                    if y1 - y0 > 1.0 && pc == c {
+                        cv.fill(r(x, y0, 1.0, y1 - y0), c);
+                    }
+                }
+                prev = Some((base - ph, c));
+            } else {
+                prev = None;
             }
         }
     }
@@ -213,15 +216,30 @@ pub fn history_chart(ui: &mut Ui, days: &[HistoryDay]) {
     let bar = (slot * 0.62).floor().max(1.0);
     let most = shown.iter().map(|d| d.volume).max().unwrap_or(1).max(1) as f64;
     let vtop = top + ph + 8.0;
+    let (bid, ask) = (t.legible(t.ok), t.legible(t.err));
+    // a quiet grid: four lines through the price range
+    for q in 0..4 {
+        let gy = (top + ph * q as f32 / 3.0).round();
+        cv.fill(r(rect.min.x, gy, rect.width(), 1.0), t.border.alpha(0.5));
+    }
     for (i, d) in shown.iter().enumerate() {
         let cx = (rect.min.x + (i as f32 + 0.5) * slot).round();
         let last = i + 1 == shown.len();
-        let c = if last { t.red } else { t.text_dim };
+        // the day's average against the one before it: up is the colour of a bid, down of an ask
+        let before = if i > 0 { shown[i - 1].average } else { d.average };
+        let up = d.average >= before;
+        let c = if up { bid } else { ask };
         let (yh, yl) = (y(d.highest), y(d.lowest));
-        cv.fill(r(cx, yh, 1.0, (yl - yh).max(1.0)), c.fade(0.55));
-        cv.fill(r(cx - (bar / 2.0).floor(), y(d.average).round() - 1.0, bar, 2.0), c);
+        cv.fill(r(cx, yh, 1.0, (yl - yh).max(1.0)), c.alpha(0.55));
+        let (ya, yb) = (y(d.average), y(before));
+        let (top_y, bot_y) = (ya.min(yb).round(), ya.max(yb).round());
+        let body = r(cx - (bar / 2.0).floor(), top_y - if bot_y - top_y < 2.0 { 1.0 } else { 0.0 }, bar, (bot_y - top_y).max(2.0));
+        cv.fill(body, c.alpha(if last { 1.0 } else { 0.85 }));
+        if last {
+            cv.outline(body.expand(1.0), t.text_hi, 1.0);
+        }
         let vh = ((d.volume as f64 / most) as f32 * (vol_h - 2.0)).round().max(if d.volume > 0 { 1.0 } else { 0.0 });
-        cv.fill(r(cx - (bar / 2.0).floor(), vtop + vol_h - vh, bar, vh), t.border.lerp(t.text_dim, 0.45));
+        cv.wash_v(r(cx - (bar / 2.0).floor(), vtop + vol_h - vh, bar, vh), c.alpha(0.6), c.alpha(0.22));
     }
     let f = &sk.faces.small;
     put(ui, &mut cv, &format!("high {}", money(hi)), f, t.text_faint, rect.min.x, rect.min.y);
@@ -282,7 +300,11 @@ pub fn book_side(ui: &mut Ui, side: &Side, asks: bool) {
     for (i, l) in side.levels.iter().take(ROWS).enumerate() {
         let y = rect.min.y + ROW * (i as f32 + 1.0);
         let bar = ((l.cum_units / most) as f32 * w).round();
-        cv.fill(r(rect.min.x, y + 1.0, bar, ROW - 2.0), c.alpha(0.13));
+        if bar >= 2.0 {
+            // a bar that leans into its colour as it grows, with a rule along its foot: how deep is read off the rule, and the figures stay clear
+            cv.wash_h(r(rect.min.x, y + 1.0, bar, ROW - 2.0), c.alpha(0.03), c.alpha(0.20));
+            cv.fill(r(rect.min.x, y + ROW - 3.0, bar, 2.0), c.alpha(0.75));
+        }
         let cells = [(money(l.price), c), (num(some(l.units)), t.text), (money(l.cum_isk), t.text_dim)];
         for (k, (s, ink)) in cells.iter().enumerate() {
             let x0 = if k == 0 { 0.0 } else { cols[k - 1] };

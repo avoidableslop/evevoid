@@ -43,7 +43,7 @@ fn style_card(ui: &mut Ui, size: egui::Vec2, kind: Kind, current: &Settings, sel
     if !ui.is_rect_visible(rect) {
         return resp;
     }
-    let pv = Look::build(&Settings { kind, ..current.clone() }, None);
+    let pv = crate::vivid::lit(&Look::build(&Settings { kind, ..current.clone() }, None));
     let faces = crate::fonts::faces(kind);
     let t = pv.theme;
     let ppp = ui.ctx().pixels_per_point();
@@ -89,7 +89,10 @@ fn swatch(ui: &mut Ui, size: egui::Vec2, id: &str, current: &Settings, selected:
     if !ui.is_rect_visible(rect) {
         return resp;
     }
-    let pv = Look::build(&Settings { palette: id.to_string(), accent: None, colors: Default::default(), high_contrast: false, ..current.clone() }, None);
+    let pv = crate::vivid::lit(&Look::build(
+        &Settings { palette: id.to_string(), accent: None, colors: Default::default(), high_contrast: false, ..current.clone() },
+        None,
+    ));
     let t = pv.theme;
     let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
     let here = sk.look.theme;
@@ -120,7 +123,7 @@ fn scene_card(ui: &mut Ui, size: egui::Vec2, kind: Kind, current: &Settings, mod
     if !ui.is_rect_visible(rect) {
         return;
     }
-    let pv = Look::build(&Settings { kind, ..current.clone() }, None);
+    let pv = crate::vivid::lit(&Look::build(&Settings { kind, ..current.clone() }, None));
     let t = pv.theme;
     let faces = crate::fonts::faces(kind);
     let here = Skin::get(ui.ctx()).look.theme;
