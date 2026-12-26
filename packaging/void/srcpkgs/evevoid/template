@@ -4,7 +4,7 @@
 pkgname=evevoid
 version=0.1.0
 revision=1
-_commit=@COMMIT@
+_commit=a2ee82bedb85f0bfd6336d2459b0ad061503a2f4
 archs="x86_64"
 build_style=cargo
 # opened at run time, so xbps-src cannot find them itself
@@ -15,7 +15,7 @@ license="MIT"
 homepage="https://github.com/avoidableslop/evevoid"
 wrksrc="evevoid-${_commit}"
 distfiles="https://github.com/avoidableslop/evevoid/archive/${_commit}.tar.gz>${pkgname}-${version}.tar.gz"
-checksum=@CHECKSUM@
+checksum=f67829b4ace95c3ba00708e3ebe9c27354da6ebf45f8f1a1836ab6dd872370c5
 # the tests draw through Vulkan; they run in the developer's gate, not in the builder
 make_check=no
 
