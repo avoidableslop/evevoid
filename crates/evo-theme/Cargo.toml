@@ -1,0 +1,14 @@
+[package]
+name = "evo-theme"
+description = "The xcyOS look as pure data: fifteen palettes, three styles, dark and light, derived exactly as oxcyde's xcysh derives them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

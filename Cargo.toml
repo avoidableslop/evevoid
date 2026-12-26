@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = ["crates/evo-theme", "crates/evo-xcy", "crates/evo-ui", "crates/evo-core", "crates/evevoid", "xtask"]
+default-members = ["crates/evevoid"]
+exclude = ["tools/oracle", "vendor"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT"
+repository = "https://github.com/avoidableslop/evevoid"
+
+[workspace.dependencies]
+serde_json = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "allow"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+opt-level = 3
+
+[profile.dev.package."*"]
+opt-level = 1
+
+# Two upstream crates switch on a second display backend and a second clipboard path by default, and no feature flag from outside turns that
+# off. Each copy under vendor/ differs from its published crate by one feature list in its Cargo.toml and nothing else (vendor/README.md);
+# `cargo xtask vendor` rebuilds them, `cargo xtask scope` proves the result.
+[patch.crates-io]
+egui-winit = { path = "vendor/egui-winit" }
+accesskit_winit = { path = "vendor/accesskit_winit" }

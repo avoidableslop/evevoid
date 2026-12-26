@@ -1,0 +1,13 @@
+# Compiles xcywm-px's own theme.rs and style.rs (orig/, unchanged) and dumps what they compute, for crates/evo-theme/tests/oracle.rs.
+# Its own package, outside the workspace: it is a measuring instrument, not part of the app.
+[package]
+name = "oracle"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[dependencies]
+serde_json = "1"
+
+[workspace]

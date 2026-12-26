@@ -1,0 +1,164 @@
+//! The module registry and the command grammar: a port of eve's `src/lib/modules.ts`. A command is a code or an alias, a prefix of one, or
+//! a piece of a module's name, followed by an argument that is passed on untouched (`MKT TRITANIUM`). The table is generated from the web
+//! app (`tools/gen-modules.mjs`) and `tests/parity.rs` replays 1,688 commands through eve's own functions to prove the answers agree.
+
+pub use crate::table::{GROUPS, MODULES};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Group {
+    Ops,
+    Market,
+    Industry,
+    Intel,
+    War,
+    You,
+}
+
+impl Group {
+    /// what the home grid and the manual call the group
+    pub fn label(self) -> &'static str {
+        GROUPS.iter().find(|(g, _)| *g == self).map(|(_, l)| *l).unwrap_or("")
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Module {
+    pub code: &'static str,
+    pub name: &'static str,
+    pub path: &'static str,
+    pub desc: &'static str,
+    pub aliases: &'static [&'static str],
+    pub group: Option<Group>,
+    /// one of the curated nine in the top rail
+    pub nav: bool,
+    /// needs an operator session: unsigned visitors get the gate
+    pub auth: bool,
+}
+
+/// `s.split(/\s+/)` of a trimmed string; the empty string has one empty word, as in the original
+fn words(s: &str) -> Vec<&str> {
+    let t = s.trim();
+    if t.is_empty() { vec![""] } else { t.split_whitespace().collect() }
+}
+
+fn starts(m: &Module, code: &str) -> bool {
+    m.code.starts_with(code) || m.aliases.iter().any(|a| a.starts_with(code))
+}
+
+/// the module a typed command means and the argument that came with it; `None` when it means none, or more than one
+pub fn resolve_command(raw: &str) -> Option<(&'static Module, String)> {
+    let parts = words(raw);
+    if parts[0].is_empty() {
+        return None;
+    }
+    let code = parts[0].to_uppercase();
+    let arg = parts[1..].join(" ");
+    if let Some(m) = MODULES.iter().find(|m| m.code == code || m.aliases.iter().any(|a| *a == code)) {
+        return Some((m, arg));
+    }
+    // a prefix of a code or of an alias, when it is only one module's
+    let uniq: Vec<&Module> = MODULES.iter().filter(|m| starts(m, &code)).collect();
+    if uniq.len() == 1 {
+        return Some((uniq[0], arg));
+    }
+    // a name that contains it, when it is only one module's
+    if uniq.is_empty() {
+        let named: Vec<&Module> = MODULES.iter().filter(|m| m.name.to_uppercase().contains(&code)).collect();
+        if named.len() == 1 {
+            return Some((named[0], arg));
+        }
+    }
+    None
+}
+
+/// the modules a half-typed command could mean, best first: an exact code or alias, then prefixes, then names
+pub fn search_modules(raw: &str) -> Vec<&'static Module> {
+    let q = raw.trim().to_uppercase();
+    if q.is_empty() {
+        return MODULES.iter().collect();
+    }
+    let code = words(&q)[0].to_string();
+    let rank = |m: &Module| -> u8 {
+        if m.code == code || m.aliases.iter().any(|a| *a == code) {
+            0
+        } else if starts(m, &code) {
+            1
+        } else {
+            2
+        }
+    };
+    let mut hits: Vec<&Module> = MODULES.iter().filter(|m| starts(m, &code) || m.name.to_uppercase().contains(&code)).collect();
+    // stable, so ties keep the registry's order
+    hits.sort_by_key(|m| rank(m));
+    hits
+}
+
+/// the module a path belongs to: the longest path prefix wins, so `/market` and its `?view=` tabs are MKT. Home and unknown paths: none.
+pub fn module_at(pathname: &str) -> Option<&'static Module> {
+    let trimmed = pathname.trim_end_matches('/');
+    let path = if trimmed.is_empty() { "/" } else { trimmed };
+    if path == "/" {
+        return None;
+    }
+    let mut best: Option<&Module> = None;
+    let mut best_len = 0;
+    for m in MODULES {
+        let base = m.path.split('?').next().unwrap_or("");
+        if base == "/" {
+            continue;
+        }
+        let inside = path == base || (path.starts_with(base) && path[base.len()..].starts_with('/'));
+        if inside && base.len() > best_len {
+            best = Some(m);
+            best_len = base.len();
+        }
+    }
+    best
+}
+
+/// the group a module's colour and heading come from; the home page and the manual have none
+pub fn domain_of(m: Option<&Module>) -> Option<Group> {
+    m.and_then(|m| m.group)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_registry_is_eves_thirty_nine_modules_with_unique_codes() {
+        assert_eq!(MODULES.len(), 39);
+        let mut codes: Vec<&str> = MODULES.iter().map(|m| m.code).collect();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(codes.len(), 39);
+        assert_eq!(MODULES.iter().filter(|m| m.nav).count(), 9, "the curated nine of the top rail");
+    }
+
+    #[test]
+    fn commands_resolve_as_the_web_app_does() {
+        let r = |q: &str| resolve_command(q).map(|(m, a)| (m.code, a));
+        assert_eq!(r("mkt tritanium"), Some(("MKT", "tritanium".to_string())));
+        assert_eq!(r("MAP   JITA "), Some(("MAP", "JITA".to_string())));
+        assert_eq!(r("market"), Some(("MKT", String::new())), "an alias");
+        assert_eq!(r("reproc"), Some(("REPROC", String::new())));
+        assert_eq!(r(""), None);
+        assert_eq!(r("zzz"), None);
+        assert_eq!(r("c"), None, "more than one module starts with it");
+    }
+
+    #[test]
+    fn the_argument_keeps_what_was_typed() {
+        let (m, arg) = resolve_command("kill Goons  Of   War").unwrap();
+        assert_eq!((m.code, arg.as_str()), ("KILL", "Goons Of War"));
+    }
+
+    #[test]
+    fn a_path_belongs_to_its_longest_module() {
+        assert_eq!(module_at("/market?view=eco").map(|m| m.code), None, "a query string is not part of a pathname");
+        assert_eq!(module_at("/market").map(|m| m.code), Some("MKT"));
+        assert_eq!(module_at("/market/anything").map(|m| m.code), Some("MKT"));
+        assert_eq!(module_at("/"), None);
+        assert_eq!(module_at("/marketing"), None);
+    }
+}

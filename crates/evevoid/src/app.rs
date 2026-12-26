@@ -1,0 +1,443 @@
+//! The application: a bar with the module rail and the command line, a body that is the home screen, the look page or a module, and a
+//! footer that says what look is in force and where it came from. It draws with whatever look is chosen; changing the choice (here, or in
+//! oxcyde's settings while evevoid runs) changes every pixel at once.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use egui::{Align, Context, Frame, Id, Key, Layout, Margin, Modifiers, ScrollArea, Sense, Ui, UiBuilder, vec2};
+use evo_core::{MODULES, Module, resolve_command, search_modules};
+use evo_theme::{Look, Settings};
+use evo_ui::cv::{BoxStyle, Cv, r};
+use evo_ui::widgets::{self, Tone, galley, label_galley};
+use evo_ui::{Skin, look_page};
+use evo_xcy::{Source, Store, Watcher};
+
+const PAGE_MAX: f32 = 1240.0;
+const SAVE_AFTER: Duration = Duration::from_millis(600);
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum View {
+    Home,
+    Look,
+    Module(&'static Module, String),
+}
+
+/// a thing the command line can offer
+#[derive(Clone, Copy)]
+enum Hit {
+    Look,
+    Module(&'static Module),
+}
+
+/// how a run differs from an ordinary one: tests and screenshots keep the person's files out of it
+#[derive(Default)]
+pub struct Options {
+    /// use these settings and touch no file; no watcher either
+    pub fixed: Option<Settings>,
+    pub view: Option<View>,
+}
+
+pub struct App {
+    store: Store,
+    settings: Settings,
+    source: Source,
+    oxcyde_present: bool,
+    look: Look,
+    fixed: bool,
+    view: View,
+    cmd: String,
+    cmd_focus: bool,
+    sel: usize,
+    notice: Option<String>,
+    hex: String,
+    dirty: Arc<AtomicBool>,
+    _watcher: Option<Watcher>,
+    save_at: Option<Instant>,
+}
+
+impl App {
+    pub fn new(ctx: &Context, opts: Options) -> App {
+        let fixed = opts.fixed.is_some();
+        let dirty = Arc::new(AtomicBool::new(false));
+        let watcher = if fixed {
+            None
+        } else {
+            let (flag, ctx) = (dirty.clone(), ctx.clone());
+            Watcher::start(move || {
+                flag.store(true, Ordering::Release);
+                ctx.request_repaint();
+            })
+        };
+        let store = if fixed { Store::default() } else { Store::load() };
+        let mut app = App {
+            store,
+            settings: Settings::default(),
+            source: Source::Own,
+            oxcyde_present: false,
+            look: Look::default(),
+            fixed,
+            view: opts.view.unwrap_or(View::Home),
+            cmd: String::new(),
+            cmd_focus: false,
+            sel: 0,
+            notice: None,
+            hex: String::new(),
+            dirty,
+            _watcher: watcher,
+            save_at: None,
+        };
+        match opts.fixed {
+            Some(s) => {
+                app.settings = s;
+                app.look = Look::build(&app.settings, None);
+            }
+            None => app.reload(),
+        }
+        evo_ui::apply(ctx, &app.look);
+        app
+    }
+
+    /// the look in force
+    pub fn look(&self) -> &Look {
+        &self.look
+    }
+
+    /// the settings in force (what the Look page edits)
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    pub fn view(&self) -> &View {
+        &self.view
+    }
+
+    pub fn set_view(&mut self, v: View) {
+        self.view = v;
+    }
+
+    /// reads oxcyde's files and evevoid's own again
+    fn reload(&mut self) {
+        let (s, source) = self.store.effective();
+        self.oxcyde_present = evo_xcy::store::oxcyde().is_some();
+        self.settings = s;
+        self.source = source;
+        self.look = Look::build(&self.settings, None);
+    }
+
+    fn save_soon(&mut self, ctx: &Context) {
+        if self.fixed {
+            return;
+        }
+        self.save_at = Some(Instant::now() + SAVE_AFTER);
+        ctx.request_repaint_after(SAVE_AFTER);
+    }
+
+    fn save_if_due(&mut self, ctx: &Context) {
+        let Some(at) = self.save_at else { return };
+        if Instant::now() < at {
+            ctx.request_repaint_after(at - Instant::now());
+            return;
+        }
+        self.save_at = None;
+        if let Err(e) = self.store.save() {
+            self.notice = Some(format!("the look could not be saved: {e}"));
+        }
+    }
+
+    fn hits(&self) -> Vec<Hit> {
+        let q = self.cmd.trim().to_uppercase();
+        let Some(code) = q.split_whitespace().next() else { return Vec::new() };
+        let mut v = Vec::new();
+        if ["LOOK", "THEME", "STYLE", "SETTINGS", "PREFS"].iter().any(|w| w.starts_with(code)) {
+            v.push(Hit::Look);
+        }
+        v.extend(search_modules(&self.cmd).into_iter().take(8).map(Hit::Module));
+        v.truncate(8);
+        v
+    }
+
+    /// runs what was typed; false when it means nothing
+    fn run(&mut self, raw: &str) -> bool {
+        let code = raw.trim().to_uppercase();
+        let first = code.split_whitespace().next().unwrap_or("");
+        if ["LOOK", "THEME", "STYLE", "SETTINGS", "PREFS"].contains(&first) {
+            self.view = View::Look;
+            return true;
+        }
+        match resolve_command(raw) {
+            Some((m, _)) if m.code == "HOME" => {
+                self.view = View::Home;
+                true
+            }
+            Some((m, arg)) => {
+                self.view = View::Module(m, arg);
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn go_hit(&mut self, h: Hit) {
+        self.view = match h {
+            Hit::Look => View::Look,
+            Hit::Module(m) if m.code == "HOME" => View::Home,
+            Hit::Module(m) => View::Module(m, String::new()),
+        };
+    }
+
+    /// one frame
+    pub fn show(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        if !self.fixed && self.dirty.swap(false, Ordering::AcqRel) {
+            self.reload();
+        }
+        evo_ui::apply(&ctx, &self.look);
+        self.save_if_due(&ctx);
+        if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K)) {
+            self.cmd_focus = true;
+        }
+        self.bar(ui);
+        self.footer(ui);
+        let t = self.look.theme;
+        egui::CentralPanel::default().frame(Frame::NONE.fill(evo_ui::cv::col(t.bg))).show(ui, |ui| {
+            ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                let side = ((ui.available_width() - PAGE_MAX) / 2.0).max(16.0);
+                Frame::new().inner_margin(Margin { left: side as i8, right: side as i8, top: 16, bottom: 24 }).show(ui, |ui| self.body(ui));
+            });
+        });
+        self.suggestions(&ctx);
+    }
+
+    fn body(&mut self, ui: &mut Ui) {
+        let mut go = None;
+        match self.view.clone() {
+            View::Home => crate::home::show(ui, &mut go),
+            View::Module(m, arg) => crate::home::module_page(ui, m, &arg),
+            View::Look => self.look_page(ui),
+        }
+        if let Some(m) = go {
+            self.go_hit(Hit::Module(m));
+        }
+    }
+
+    fn look_page(&mut self, ui: &mut Ui) {
+        let mut s = self.settings.clone();
+        let mut follow = self.store.follow;
+        let present = self.oxcyde_present && !self.fixed;
+        let out = look_page::show(ui, &mut s, present.then_some(&mut follow), &mut self.hex);
+        if out.follow_toggled {
+            if follow {
+                self.store.follow = true;
+            } else {
+                // going its own way starts from what was being followed
+                self.store.own = self.settings.clone();
+                self.store.follow = false;
+            }
+            self.save_soon(ui.ctx());
+            self.reload();
+        } else if out.edited {
+            self.store.own = s.clone();
+            self.store.follow = false;
+            self.settings = s;
+            self.source = Source::Own;
+            self.look = Look::build(&self.settings, None);
+            self.save_soon(ui.ctx());
+        }
+    }
+
+    fn bar(&mut self, ui: &mut Ui) {
+        let t = self.look.theme;
+        let ppp = ui.ctx().pixels_per_point();
+        egui::Panel::top("bar").frame(Frame::NONE).exact_size(46.0).show(ui, |ui| {
+            let rect = ui.max_rect();
+            let mut cv = Cv::new(&self.look, ppp);
+            cv.fill(rect, t.panel);
+            cv.fill(r(rect.min.x, rect.max.y - 1.0, rect.width(), 1.0), t.border);
+            ui.painter().add(cv.finish());
+            let inner = rect.shrink2(vec2(14.0, 8.0));
+            ui.scope_builder(UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)), |ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                self.brand(ui);
+                if ui.available_width() > 980.0 {
+                    ui.add_space(10.0);
+                    for m in MODULES.iter().filter(|m| m.nav) {
+                        let on = match &self.view {
+                            View::Home => m.code == "HOME",
+                            View::Module(cur, _) => cur.code == m.code,
+                            View::Look => false,
+                        };
+                        if widgets::button(ui, m.code, Tone::Ghost, on, true).clicked() {
+                            self.go_hit(Hit::Module(m));
+                        }
+                    }
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if widgets::button(ui, "LOOK", Tone::Ghost, self.view == View::Look, true).clicked() {
+                        self.view = View::Look;
+                    }
+                    self.command_line(ui);
+                });
+            });
+        });
+    }
+
+    fn brand(&self, ui: &mut Ui) {
+        let sk = Skin::get(ui.ctx());
+        let t = sk.look.theme;
+        let g = label_galley(ui, &sk, "evevoid", t.text);
+        let (rect, resp) = ui.allocate_exact_size(vec2(g.size().x + 22.0, 28.0), Sense::click());
+        let mut cv = Cv::new(&sk.look, ui.ctx().pixels_per_point());
+        cv.fill(r(rect.min.x, rect.center().y - 3.0, 6.0, 6.0), t.red);
+        widgets::text_mid(&mut cv, g, rect.min.x + 16.0, rect);
+        ui.painter().add(cv.finish());
+        if resp.clicked() {
+            ui.ctx().request_repaint();
+        }
+    }
+
+    fn command_line(&mut self, ui: &mut Ui) {
+        let id = Id::unique("command-line");
+        let hint = "command  (Ctrl+K)  e.g. MKT TRITANIUM";
+        let mut cmd = std::mem::take(&mut self.cmd);
+        let focused = ui.memory(|m| m.has_focus(id));
+        if focused {
+            let n = self.hits().len();
+            // the keys the list owns are taken before the text field can use them
+            let (down, up, esc) = ui.input_mut(|i| {
+                (
+                    i.consume_key(Modifiers::NONE, Key::ArrowDown) || i.consume_key(Modifiers::NONE, Key::Tab),
+                    i.consume_key(Modifiers::NONE, Key::ArrowUp),
+                    i.consume_key(Modifiers::NONE, Key::Escape),
+                )
+            });
+            if n > 0 {
+                if down {
+                    self.sel = (self.sel + 1) % n;
+                }
+                if up {
+                    self.sel = (self.sel + n - 1) % n;
+                }
+            }
+            if esc {
+                cmd.clear();
+                ui.memory_mut(|m| m.surrender_focus(id));
+            }
+        }
+        let resp = widgets::field(ui, id, &mut cmd, hint, 320.0);
+        if self.cmd_focus {
+            ui.memory_mut(|m| m.request_focus(id));
+            self.cmd_focus = false;
+        }
+        if resp.changed() {
+            self.sel = 0;
+            self.notice = None;
+        }
+        let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+        self.cmd = cmd;
+        if enter && !self.cmd.trim().is_empty() {
+            let hits = self.hits();
+            let typed = self.cmd.clone();
+            // the row picked with the arrows wins; otherwise what was typed is taken as a command
+            let picked = hits.get(self.sel).copied().filter(|_| self.sel > 0);
+            let ok = match picked {
+                Some(h) => {
+                    self.go_hit(h);
+                    true
+                }
+                None => self.run(&typed) || hits.first().map(|h| self.go_hit(*h)).is_some(),
+            };
+            if ok {
+                self.cmd.clear();
+                self.notice = None;
+            } else {
+                self.notice = Some(format!("no command called {:?}", typed.trim()));
+            }
+        }
+    }
+
+    /// the list under the command line
+    fn suggestions(&mut self, ctx: &Context) {
+        let id = Id::unique("command-line");
+        if !ctx.memory(|m| m.has_focus(id)) || self.cmd.trim().is_empty() {
+            return;
+        }
+        let hits = self.hits();
+        if hits.is_empty() {
+            return;
+        }
+        let sk = Skin::get(ctx);
+        let t = sk.look.theme;
+        let width = 420.0;
+        let screen = ctx.content_rect();
+        let pos = egui::pos2((screen.max.x - width - 14.0).max(8.0), 50.0);
+        let mut clicked = None;
+        egui::Area::new(Id::unique("suggestions")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
+            let h = hits.len() as f32 * 30.0 + 12.0;
+            let (rect, _) = ui.allocate_exact_size(vec2(width, h), Sense::hover());
+            let mut cv = Cv::new(&sk.look, ctx.pixels_per_point());
+            cv.pxbox(rect, &BoxStyle::new(t.panel, t.red).shadow(6.0));
+            ui.painter().add(cv.finish());
+            for (i, hit) in hits.iter().enumerate() {
+                let row = r(rect.min.x + 6.0, rect.min.y + 6.0 + i as f32 * 30.0, width - 12.0, 30.0);
+                let resp = ui.interact(row, Id::unique(("suggestion", i)), Sense::click());
+                let on = i == self.sel || resp.hovered();
+                let mut cv = Cv::new(&sk.look, ctx.pixels_per_point());
+                if on {
+                    cv.fill(row, t.selection);
+                    cv.fill(r(row.min.x, row.min.y, 2.0, row.height()), t.red);
+                }
+                let (code, name) = match hit {
+                    Hit::Look => ("LOOK", "Look: style, theme, dark or light".to_string()),
+                    Hit::Module(m) => (m.code, format!("{}  ·  {}", m.name, m.desc)),
+                };
+                let g = galley(ui, code, &sk.faces.body, t.accent_text());
+                widgets::text_mid(&mut cv, g, row.min.x + 12.0, row);
+                let cut = if name.chars().count() > 46 { format!("{}…", name.chars().take(45).collect::<String>()) } else { name };
+                let g = galley(ui, &cut, &sk.faces.small, t.text_dim);
+                widgets::text_mid(&mut cv, g, row.min.x + 84.0, row);
+                ui.painter().add(cv.finish());
+                if resp.clicked() {
+                    clicked = Some(*hit);
+                }
+            }
+        });
+        if let Some(h) = clicked {
+            self.go_hit(h);
+            self.cmd.clear();
+            ctx.memory_mut(|m| m.surrender_focus(id));
+        }
+    }
+
+    fn footer(&mut self, ui: &mut Ui) {
+        let sk = Skin::get(ui.ctx());
+        let t = sk.look.theme;
+        let ppp = ui.ctx().pixels_per_point();
+        egui::Panel::bottom("foot").frame(Frame::NONE).exact_size(26.0).show(ui, |ui| {
+            let rect = ui.max_rect();
+            let mut cv = Cv::new(&sk.look, ppp);
+            cv.fill(rect, t.panel);
+            cv.fill(r(rect.min.x, rect.min.y, rect.width(), 1.0), t.border);
+            let side = if self.look.light { "light" } else { "dark" };
+            let theme = if self.look.palette.is_empty() { "own accent".to_string() } else { self.look.palette.clone() };
+            let src = match self.source {
+                Source::Oxcyde => "following oxcyde",
+                Source::Own => "own look",
+            };
+            let left = format!("evevoid {}  ·  {}  ·  {}  ·  {}  ·  {}", env!("CARGO_PKG_VERSION"), self.look.style.kind.id(), theme, side, src);
+            let g = galley(ui, &left, &sk.faces.small, t.text_faint);
+            widgets::text_mid(&mut cv, g, rect.min.x + 14.0, rect);
+            let right = self.notice.clone().unwrap_or_else(|| "Ctrl+K  command".to_string());
+            let g = galley(ui, &right, &sk.faces.small, if self.notice.is_some() { t.err } else { t.text_faint });
+            widgets::text_right(&mut cv, g, r(rect.min.x, rect.min.y, rect.width() - 14.0, rect.height()));
+            ui.painter().add(cv.finish());
+        });
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        self.show(ui);
+    }
+}
