@@ -155,7 +155,7 @@ impl Snapshot {
             rows: vec![
                 row("window", Tone4::Ok, "xcywm window #9, Normal, focused", "app_id cx.xcy.evevoid"),
                 row("one instance", Tone4::Ok, "this is the running evevoid; later starts and links hand over here", "$XDG_RUNTIME_DIR/evevoid/evevoid.sock"),
-                row("launcher", Tone4::Ok, "41 actions in xcysh's launcher", "~/.config/xcywm/integrations/evevoid.json"),
+                row("launcher", Tone4::Ok, format!("{} actions in xcysh's launcher", manifest::actions().len()), "~/.config/xcywm/integrations/evevoid.json"),
                 row("bar widget", Tone4::Ok, "EVE time and the downtime countdown: add x:evevoid in settings → bar", "~/.config/xcywm/scripts/evevoid"),
                 row("desktop entry", Tone4::Ok, "pin it in the dock; evevoid:// links open here", "~/.local/share/applications/cx.xcy.evevoid.desktop"),
                 row("autostart", Tone4::Off, "off", "Autostart below writes ~/.config/autostart/cx.xcy.evevoid.desktop"),
